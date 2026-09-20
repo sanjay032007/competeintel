@@ -1,0 +1,193 @@
+import { NextRequest, NextResponse } from "next/server";
+import { GoogleGenAI, Type } from "@google/genai";
+import { generateContentWithModelFallback } from "@/lib/geminiFallback";
+import { createClient } from "@/lib/supabase/server";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { z } from "zod";
+
+const ExtractSchema = z.object({
+  domain: z.string().max(250).optional(),
+  businessName: z.string().max(250).optional(),
+  schemaType: z.enum(["scraped", "local"]).optional().default("scraped"),
+  scrapedContent: z.string().max(200000).optional(),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    // Rate Limiting (max 30 extractions per minute per IP)
+    const ip = getClientIp(req);
+    const limit = await checkRateLimit(`extract:${ip}`, 30, 60 * 1000);
+    if (!limit.success) {
+      return NextResponse.json(
+        { error: "Too many extraction requests. Please wait a moment." },
+        { status: 429 }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    const parsed = ExtractSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid payload parameters", details: parsed.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const { domain, scrapedContent, schemaType, businessName } = parsed.data;
+
+    if (!scrapedContent || typeof scrapedContent !== "string") {
+      return NextResponse.json({
+        insufficientData: true,
+        reason: "Website unreachable or returned no content",
+        ...(schemaType === "local" ? {
+          category: "Website unreachable",
+          whatTheyOffer: [],
+          serviceArea: "Not available (site unreachable)",
+          contactInfo: "Not available (site unreachable)"
+        } : {
+          pricing: "Website unreachable or returned no content",
+          keyFeatures: [],
+          positioning: "Website unreachable or returned no content",
+          teamSignal: "Website unreachable or returned no content",
+          productSummary: "Website unreachable or returned no content"
+        })
+      });
+    }
+
+    // Check if scrapedContent is empty, a placeholder string, or too short to contain real content
+    const trimmedScraped = scrapedContent.trim();
+    const isPlaceholderOrEmpty = 
+      trimmedScraped.length < 80 || 
+      (trimmedScraped.startsWith("Extracted online profile summary for") && !trimmedScraped.includes("--- PAGE:"));
+
+    if (isPlaceholderOrEmpty) {
+      console.log(`[EXTRACT PIPELINE] Domain: ${domain || businessName} | Insufficient scrape data (${trimmedScraped.length} chars). Skipping extraction.`);
+      
+      if (schemaType === "local") {
+        return NextResponse.json({
+          insufficientData: true,
+          reason: "Website unreachable or returned no content",
+          category: "Website unreachable or returned no content",
+          whatTheyOffer: [],
+          serviceArea: "Not available (site unreachable)",
+          contactInfo: "Not available (site unreachable)"
+        });
+      }
+
+      return NextResponse.json({
+        insufficientData: true,
+        reason: "Website unreachable or returned no content",
+        pricing: "Website unreachable or returned no content",
+        keyFeatures: [],
+        positioning: "Website unreachable or returned no content",
+        teamSignal: "Website unreachable or returned no content",
+        productSummary: "Website unreachable or returned no content"
+      });
+    }
+
+    const hasApiKey = !!process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== "your_gemini_api_key_here";
+    if (!hasApiKey) {
+      return NextResponse.json({
+        insufficientData: true,
+        reason: "API key not configured",
+        pricing: "Not available",
+        keyFeatures: [],
+        positioning: "Not available",
+        teamSignal: "Not available",
+        productSummary: "Not available"
+      });
+    }
+
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+    if (schemaType === "local") {
+      const prompt = `
+      Extract structured local business information strictly from the following scraped website text.
+      Target Business: ${domain || businessName}
+
+      Extract the following fields based ONLY on what is explicitly present in the text:
+      1. category: Broad category of the business (e.g. "Dental Clinic", "Italian Restaurant", "HVAC Contractor").
+      2. whatTheyOffer: Array of up to 4 core services or products explicitly mentioned in the text.
+      3. serviceArea: Service region, neighborhood, or city served (or "Not specified on page").
+      4. contactInfo: Contact details, phone, address, or listing info found (or "Not specified on page").
+
+      CRITICAL: Do NOT invent or assume any details. Only extract facts directly supported by the scraped text.
+
+      Scraped Text:
+      ${scrapedContent.substring(0, 30000)}
+      `;
+
+      const response = await generateContentWithModelFallback(ai, {
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              category: { type: Type.STRING },
+              whatTheyOffer: { 
+                type: Type.ARRAY,
+                items: { type: Type.STRING }
+              },
+              serviceArea: { type: Type.STRING },
+              contactInfo: { type: Type.STRING }
+            },
+            required: ["category", "whatTheyOffer", "serviceArea", "contactInfo"]
+          }
+        }
+      });
+
+      if (!response.text) throw new Error("Empty response from Gemini");
+      return NextResponse.json(JSON.parse(response.text));
+    }
+
+    // Default: Scraped schema
+    const prompt = `
+    Extract structured competitive information about the company strictly from the following scraped website text.
+    Target Domain / Business: ${domain || businessName}
+
+    Extract the following fields based ONLY on what is explicitly found on the page:
+    1. pricing: The pricing model and specific numbers found on the page (e.g., "$99/mo", "Custom quote"). If no pricing is mentioned anywhere on the page, state "Not publicly listed on website". DO NOT invent fake prices.
+    2. keyFeatures: An array of up to 4 core product features or offerings explicitly mentioned.
+    3. positioning: The market positioning or value proposition (1-2 sentences) derived strictly from their page messaging.
+    4. teamSignal: Any indicators of store count, team size, headquarters, or operational scale mentioned on the page (or "Not publicly listed").
+
+    CRITICAL: Do NOT invent fake numbers, fake currencies, or assumptions. All information must be grounded in the provided page text.
+
+    Scraped Text to Analyze:
+    ${scrapedContent.substring(0, 30000)}
+    `;
+
+    console.log(`[EXTRACT PIPELINE] Domain: ${domain || businessName} | Input Scraped Content Length: ${scrapedContent.length} chars`);
+
+    const response = await generateContentWithModelFallback(ai, {
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            pricing: { type: Type.STRING },
+            keyFeatures: { 
+              type: Type.ARRAY,
+              items: { type: Type.STRING }
+            },
+            positioning: { type: Type.STRING },
+            teamSignal: { type: Type.STRING },
+            productSummary: { type: Type.STRING }
+          },
+          required: ["pricing", "keyFeatures", "positioning", "teamSignal"]
+        }
+      }
+    });
+
+    if (!response.text) throw new Error("Empty response from Gemini");
+    const extractedData = JSON.parse(response.text);
+    console.log(`[EXTRACT PIPELINE RESULT] Domain: ${domain || businessName} | Result:`, JSON.stringify(extractedData));
+
+    return NextResponse.json(extractedData);
+  } catch (error: any) {
+    console.error("Error in /api/extract:", error);
+    return NextResponse.json({ error: "Failed to extract features from business data" }, { status: 500 });
+  }
+}

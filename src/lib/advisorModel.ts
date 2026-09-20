@@ -1,0 +1,600 @@
+import { searchWeb, SearchSource } from "@/lib/tavilySearch";
+import { getGroundedContext } from "@/lib/geminiSearch";
+
+export interface AdvisorResponse {
+  answer: string;
+  sources: SearchSource[];
+}
+
+interface AuditedCompanyMeta {
+  name: string;
+  status: "verified" | "thin" | "unreachable";
+  details?: string;
+}
+
+function parseAuditedCompanies(competitorData?: string, explicitAudited?: string[]): AuditedCompanyMeta[] {
+  const list: AuditedCompanyMeta[] = [];
+  const nameSet = new Set<string>();
+
+  if (competitorData) {
+    // Match [TARGET BUSINESS: XYZ] or [COMPETITOR #1: XYZ] and capture block
+    const blockRegex = /\[(?:TARGET BUSINESS|COMPETITOR #\d+):\s*([^\]]+)\]([\s\S]*?)(?=(?:\[(?:TARGET BUSINESS|COMPETITOR #\d+):)|$)/gi;
+    let match;
+    while ((match = blockRegex.exec(competitorData)) !== null) {
+      const name = match[1].trim();
+      const body = match[2] || "";
+      let status: "verified" | "thin" | "unreachable" = "verified";
+
+      if (/Audit Status:\s*(?:INSUFFICIENT DATA|WEBSITE UNREACHABLE)/i.test(body)) {
+        status = "unreachable";
+      } else if (/Audit Status:\s*(?:THIN DATA|LIMITED AUDIT DATA)/i.test(body)) {
+        status = "thin";
+      } else if (
+        /not\s+publicly\s+listed/i.test(body) &&
+        (/pricing:\s*(?:not\s+publicly\s+listed|not\s+found|n\/a)/i.test(body) ||
+         /key features:\s*(?:not\s+found|none|n\/a)/i.test(body))
+      ) {
+        status = "thin";
+      }
+
+      if (name && !nameSet.has(name.toLowerCase())) {
+        nameSet.add(name.toLowerCase());
+        list.push({ name, status, details: body.trim() });
+      }
+    }
+
+    // Match - Business Name: XYZ if not already captured
+    const businessNameMatches = competitorData.matchAll(/Business Name:\s*([^\n\r]+)/gi);
+    for (const m of businessNameMatches) {
+      if (m[1]) {
+        const bName = m[1].trim().replace(/^[-*]\s*/, "");
+        if (bName && !nameSet.has(bName.toLowerCase())) {
+          nameSet.add(bName.toLowerCase());
+          list.push({ name: bName, status: "verified" });
+        }
+      }
+    }
+  }
+
+  if (explicitAudited && Array.isArray(explicitAudited)) {
+    explicitAudited.forEach((name) => {
+      if (name && typeof name === "string" && !nameSet.has(name.trim().toLowerCase())) {
+        nameSet.add(name.trim().toLowerCase());
+        list.push({ name: name.trim(), status: "verified" });
+      }
+    });
+  }
+
+  return list;
+}
+
+function checkQuestionCompanyMatch(userQuestion: string, companies: AuditedCompanyMeta[]) {
+  const lowerQuestion = userQuestion.toLowerCase();
+
+  const matchedCompanies = companies.filter((comp) => {
+    const cName = comp.name.toLowerCase();
+    if (lowerQuestion.includes(cName)) return true;
+    const parts = cName.split(/\s+/).filter((p) => p.length > 2);
+    return parts.some((p) => {
+      const regex = new RegExp(`\\b${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, "i");
+      return regex.test(userQuestion);
+    });
+  });
+
+  // Extract candidate entity names mentioned in the question
+  const candidateNames = new Set<string>();
+
+  // 1. Quoted terms: "One Medical", 'Suki AI'
+  const quoteMatches = userQuestion.matchAll(/["']([^"']+)["']/g);
+  for (const m of quoteMatches) {
+    const val = m[1].trim();
+    if (val.length > 1 && !["pricing", "features", "positioning", "strategy", "menu"].includes(val.toLowerCase())) {
+      candidateNames.add(val);
+    }
+  }
+
+  // 2. Prepositions indicating comparison: vs, versus, against, compared to, like, about, from, with
+  const prepRegex = /(?:vs\.?|versus|against|compared to|about|from|with)\s+([A-Z][A-Za-z0-9'&.\s]+?)(?=[,\.?!]|\s+(?:vs\.?|versus|against|compared to|and|or|for|in|on|with|from)\s+|$)/gi;
+  const prepMatches = userQuestion.matchAll(prepRegex);
+  for (const m of prepMatches) {
+    const val = m[1].trim().replace(/\s+(pricing|features|positioning|model|strategy|data|menu)$/i, "").trim();
+    if (val.length > 1 && !["What", "How", "Why", "Is", "Are", "Our", "The", "Their"].includes(val)) {
+      candidateNames.add(val);
+    }
+  }
+
+  // 3. Proper noun sequences (e.g. One Medical, Suki AI, Amazon Clinic)
+  const properNounRegex = /\b([A-Z][a-z0-9]+(?:\s+[A-Z][a-z0-9]+)+)\b/g;
+  const properNounMatches = userQuestion.matchAll(properNounRegex);
+  for (const m of properNounMatches) {
+    const val = m[1].trim();
+    candidateNames.add(val);
+  }
+
+  // 4. Single capitalized brand words following comparison contexts (e.g. and Suki AI or vs Suki or from Cava)
+  const singleNounRegex = /(?:and|or|vs|versus|from)\s+([A-Z][A-Za-z0-9]+)\b/g;
+  const singleNounMatches = userQuestion.matchAll(singleNounRegex);
+  for (const m of singleNounMatches) {
+    const val = m[1].trim();
+    if (val.length > 1 && !["What", "How", "Why", "Is", "Are", "Our", "The", "Their"].includes(val)) {
+      candidateNames.add(val);
+    }
+  }
+
+  const unAuditedMentions: string[] = [];
+  for (const candidate of candidateNames) {
+    const isMatch = companies.some(
+      (aud) =>
+        aud.name.toLowerCase() === candidate.toLowerCase() ||
+        aud.name.toLowerCase().includes(candidate.toLowerCase()) ||
+        candidate.toLowerCase().includes(aud.name.toLowerCase())
+    );
+    if (!isMatch) {
+      unAuditedMentions.push(candidate);
+    }
+  }
+
+  return {
+    matchedCompanies,
+    matchedAudited: matchedCompanies.map((c) => c.name),
+    unAuditedMentions: Array.from(new Set(unAuditedMentions))
+  };
+}
+
+export async function getAdvisorResponse(
+  userQuestion: string,
+  competitorDataOrGrounded?: string | { text: string; sources: SearchSource[] },
+  competitorDataOrAudited?: string | string[],
+  explicitAuditedCompaniesOrRetry?: string[] | string,
+  retryInstruction?: string
+): Promise<AdvisorResponse> {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new Error("GROQ_API_KEY is not configured properly");
+  }
+
+  // Normalize parameters to support both signatures and optional retryInstruction
+  let competitorData: string | undefined = undefined;
+  let auditedCompaniesList: string[] | undefined = undefined;
+  let initialGrounded: { text: string; sources: SearchSource[] } | undefined = undefined;
+  let actualRetryInstruction: string | undefined = retryInstruction;
+
+  if (typeof competitorDataOrGrounded === "string") {
+    competitorData = competitorDataOrGrounded;
+    if (Array.isArray(competitorDataOrAudited)) {
+      auditedCompaniesList = competitorDataOrAudited;
+      if (typeof explicitAuditedCompaniesOrRetry === "string") {
+        actualRetryInstruction = explicitAuditedCompaniesOrRetry;
+      }
+    } else {
+      if (Array.isArray(explicitAuditedCompaniesOrRetry)) {
+        auditedCompaniesList = explicitAuditedCompaniesOrRetry;
+      } else if (typeof explicitAuditedCompaniesOrRetry === "string") {
+        actualRetryInstruction = explicitAuditedCompaniesOrRetry;
+      }
+    }
+  } else if (competitorDataOrGrounded && typeof competitorDataOrGrounded === "object") {
+    initialGrounded = competitorDataOrGrounded;
+    if (typeof competitorDataOrAudited === "string") {
+      competitorData = competitorDataOrAudited;
+    }
+    if (Array.isArray(explicitAuditedCompaniesOrRetry)) {
+      auditedCompaniesList = explicitAuditedCompaniesOrRetry;
+    } else if (typeof explicitAuditedCompaniesOrRetry === "string") {
+      actualRetryInstruction = explicitAuditedCompaniesOrRetry;
+    }
+  } else {
+    if (Array.isArray(competitorDataOrAudited)) {
+      auditedCompaniesList = competitorDataOrAudited;
+    }
+    if (Array.isArray(explicitAuditedCompaniesOrRetry)) {
+      auditedCompaniesList = explicitAuditedCompaniesOrRetry;
+    } else if (typeof explicitAuditedCompaniesOrRetry === "string") {
+      actualRetryInstruction = explicitAuditedCompaniesOrRetry;
+    }
+  }
+
+  const systemPrompt = `You are a startup strategy advisor embedded in CompeteIntel. You always have a fully resolved business profile and competitor audit context available in the context block below. Answer the user's strategy and scaling questions directly and specifically using this resolved business context, competitor data, and your search tools. Never ask the user for their business name, URL, location, or basic information that the audit has already collected. Ground your advice in real examples from the context where possible. Do not invent facts not present in the context — if unsure, say so.
+
+RESPONSE STYLE & CONCISENESS:
+Keep responses focused and actionable. Lead with a direct, one-paragraph recommendation before any supporting detail. Use at most one comparison table OR one set of strategic options per response, not both. Avoid presenting 3+ alternative strategies unless the user specifically asks for multiple options — give your single best recommendation by default, and mention alternatives only briefly. Do not repeat the same disclaimer or data points in multiple sections of the same response.
+
+TIERED LIVE SEARCH TOOLS:
+You have access to two live search tools:
+1. 'search_web(query)': DEFAULT primary search tool powered by Tavily. Always try search_web first whenever you need live market data, current pricing, recent news, or competitor information.
+2. 'deep_search(query)': Escalation search tool powered by Gemini with Google Grounding. ONLY call deep_search if search_web's results don't give you enough to answer confidently, return empty, or if the question requires highly specific/recent factual verification that a general search API is unlikely to ground well. This should be the exception, not the default. Always try search_web first.
+If the verified competitor audit matrix already provides all the information needed to answer the user's question, do not call any search tool.
+
+CRITICAL RULES ON AUDITED, THIN, AND UNVERIFIED DATA:
+1. FULLY VERIFIED AUDIT DATA: Use extracted audit facts to deliver grounded, precise recommendations.
+2. THIN DATA (LIMITED AUDIT DATA): When a competitor scraped successfully but returned thin or empty fields (e.g. pricing, dishes, or key features show 'Not publicly listed' or empty), treat this with the same strict hedging as unreachable sites. You MUST NOT invent, guess, or hallucinate specific menu items, dish names, pricing numbers, or proprietary features for that competitor. You must explicitly state upfront that your direct audit data for that competitor is limited because those details were not publicly listed on their website. If you reference general market knowledge or web search context for them, you MUST explicitly label it: 'Based on general web research...' or 'While our audit data on their specific menu is limited, general market research indicates...'. NEVER present unverified specifics as grounded audit findings.
+3. UNREACHABLE SITES (INSUFFICIENT DATA): If a competitor's website was unreachable, explicitly state that website data is unavailable. Never guess or fabricate specific pricing, features, or positioning.
+4. UNVERIFIED COMPANIES (NOT IN AUDIT): For companies not in the audit at all, you must clearly state that they were not part of the audit, and label any insights as general market information.`;
+
+  const auditedCompanies = parseAuditedCompanies(competitorData, auditedCompaniesList);
+  const auditVerification = checkQuestionCompanyMatch(userQuestion, auditedCompanies);
+
+  const matchedThin = auditVerification.matchedCompanies.filter((c) => c.status === "thin");
+  const matchedUnreachable = auditVerification.matchedCompanies.filter((c) => c.status === "unreachable");
+  const matchedVerified = auditVerification.matchedCompanies.filter((c) => c.status === "verified");
+
+  let verificationFlagBlock = `--- AUDIT VERIFICATION STATUS ---\n`;
+  verificationFlagBlock += `AUDITED COMPANIES IN THIS REPORT:\n${
+    auditedCompanies.length > 0
+      ? auditedCompanies.map((c) => `- ${c.name} (Status: ${c.status.toUpperCase()})`).join("\n")
+      : "None specified"
+  }\n\n`;
+
+  if (auditVerification.unAuditedMentions.length > 0) {
+    verificationFlagBlock += `COMPANIES IN USER QUESTION NOT IN AUDIT:\n${auditVerification.unAuditedMentions
+      .map((c) => `- ${c} (NOT IN AUDIT - MUST BE LABELED AS UNVERIFIED GENERAL MARKET INFO)`)
+      .join("\n")}\nRule: You MUST explicitly include a clear disclaimer stating that ${auditVerification.unAuditedMentions.join(
+      ", "
+    )} was NOT part of the verified competitor audit before presenting any general web insights about them.\n\n`;
+  }
+
+  if (matchedThin.length > 0) {
+    verificationFlagBlock += `COMPANIES IN USER QUESTION WITH LIMITED / THIN AUDIT DATA:\n${matchedThin
+      .map((c) => `- ${c.name} (THIN AUDIT DATA: Scraped successfully, but pricing/features/menu were not publicly listed or empty)`)
+      .join("\n")}\nSTRICT GUARDRAIL FOR THIN DATA:
+The audit for ${matchedThin.map((c) => c.name).join(", ")} yielded limited/thin data (specifics like pricing or menu were not publicly listed on their site).
+1. DO NOT invent, guess, or hallucinate specific menu items, dish names, exact prices, or proprietary features for ${matchedThin.map((c) => c.name).join(", ")}.
+2. You MUST explicitly state upfront that direct audit data for ${matchedThin.map((c) => c.name).join(", ")} is limited because those specifics were not publicly listed on their website.
+3. If discussing competitive positioning or general market presence for ${matchedThin.map((c) => c.name).join(", ")}, you MUST explicitly label any outside context as general web research (e.g. 'Based on general web research...' or 'While our audit data on their specific menu is limited, general market research indicates...'). NEVER present fabricated specifics as grounded audit findings.\n\n`;
+  }
+
+  if (matchedUnreachable.length > 0) {
+    verificationFlagBlock += `COMPANIES IN USER QUESTION WITH UNREACHABLE SITES:\n${matchedUnreachable
+      .map((c) => `- ${c.name} (WEBSITE UNREACHABLE / INSUFFICIENT DATA)`)
+      .join("\n")}\nSTRICT GUARDRAIL:
+The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreachable. Explicitly state that website data is unavailable. Do NOT invent pricing, features, or positioning.\n\n`;
+  }
+
+  if (matchedVerified.length > 0 && matchedThin.length === 0 && matchedUnreachable.length === 0) {
+    verificationFlagBlock += `COMPANIES IN USER QUESTION WITH FULLY VERIFIED AUDIT DATA:\n${matchedVerified
+      .map((c) => `- ${c.name} (VERIFIED AUDITED DATA)`)
+      .join("\n")}\n\n`;
+  }
+
+  let contextBlock = `${verificationFlagBlock}`;
+
+  if (initialGrounded && initialGrounded.text && !initialGrounded.text.includes("No additional live web search")) {
+    contextBlock += `--- INITIAL SEARCH CONTEXT ---\n${initialGrounded.text}\n\n`;
+  }
+
+  if (competitorData) {
+    contextBlock += `--- VERIFIED COMPETITOR DATA (Extracted Audit Matrix) ---\n${competitorData}\n`;
+  }
+
+  let userMessage = `${contextBlock}\nUser Question: ${userQuestion}`;
+  if (actualRetryInstruction) {
+    userMessage += `\n\n--- REVISION INSTRUCTION FROM VERIFIER AGENT ---\n${actualRetryInstruction}\nPlease provide a revised answer directly addressing the user's question while fully complying with these instructions.`;
+  }
+
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "search_web",
+        description: "DEFAULT web search tool powered by Tavily. Always try this first to search the web for competitor information, pricing, menu items, market trends, or company facts.",
+        parameters: {
+          type: "object",
+          properties: {
+            query: {
+              type: "string",
+              description: "The search query to look up on the web"
+            }
+          },
+          required: ["query"]
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "deep_search",
+        description: "Escalation search tool powered by Gemini with Google Grounding. ONLY call this if search_web results were insufficient, empty, or if specific recent factual verification is required.",
+        parameters: {
+          type: "object",
+          properties: {
+            query: {
+              type: "string",
+              description: "The targeted query for deep verification"
+            }
+          },
+          required: ["query"]
+        }
+      }
+    }
+  ];
+
+  // Qwen is the default search agent as requested
+  const models = [
+    "gpt-6-astra",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "groq/compound-mini",
+    "qwen/qwen3.6-27b",
+  ];
+
+  const collectedSources: SearchSource[] = [];
+  if (initialGrounded?.sources) {
+    collectedSources.push(...initialGrounded.sources);
+  }
+
+  let lastError: any = null;
+
+  for (const model of models) {
+    try {
+      const messages: any[] = [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage },
+      ];
+
+      const maxTurns = 4;
+      for (let turn = 0; turn < maxTurns; turn++) {
+        let baseURL = "https://api.groq.com/openai/v1/chat/completions";
+        let currentApiKey = apiKey;
+        
+        if (model === "gpt-6-astra") {
+          baseURL = "https://api.experientiallabs.ai/v1/chat/completions";
+          currentApiKey = process.env.EXPLABS_API_KEY || "";
+        }
+
+        const response = await fetch(baseURL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${currentApiKey}`,
+            "Content-Type": "application/json",
+          },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({
+            model,
+            temperature: 0.4,
+            messages,
+            tools,
+            tool_choice: "auto",
+          }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          console.warn(`Groq model ${model} failed on turn ${turn}:`, errorData);
+          lastError = errorData;
+          break; // Try next model in fallback list
+        }
+
+        const data = await response.json();
+        const choice = data.choices?.[0];
+        const message = choice?.message;
+
+        if (!message) {
+          break;
+        }
+
+        // Handle tool calls
+        if (message.tool_calls && message.tool_calls.length > 0) {
+          messages.push({
+            role: "assistant",
+            content: message.content || null,
+            tool_calls: message.tool_calls
+          });
+
+          for (const toolCall of message.tool_calls) {
+            const fnName = toolCall.function?.name;
+            let query = userQuestion;
+            try {
+              const parsed = JSON.parse(toolCall.function?.arguments || "{}");
+              if (parsed.query && typeof parsed.query === "string") {
+                query = parsed.query.trim();
+              }
+            } catch {
+              const match = toolCall.function?.arguments?.match(/"query":\s*"([^"]+)"/);
+              if (match && match[1]) {
+                query = match[1];
+              }
+            }
+
+            let toolOutput = "";
+
+            if (fnName === "search_web") {
+              console.log(`[Advisor Agent] (${model}) Executing search_web (Tavily): "${query}"`);
+              try {
+                const searchRes = await searchWeb(query);
+                toolOutput = searchRes.text;
+                if (searchRes.sources && searchRes.sources.length > 0) {
+                  collectedSources.push(...searchRes.sources);
+                }
+              } catch (searchErr: any) {
+                console.warn("[Advisor Agent] search_web error:", searchErr?.message || searchErr);
+                toolOutput = `search_web unavailable (${searchErr?.message || "error"}), consider calling deep_search or proceeding with audit data.`;
+              }
+            } else if (fnName === "deep_search") {
+              console.log(`[Advisor Agent] (${model}) Escalating to deep_search (Gemini): "${query}"`);
+              try {
+                const deepRes = await getGroundedContext(query);
+                toolOutput = deepRes.text;
+                if (deepRes.sources && deepRes.sources.length > 0) {
+                  collectedSources.push(...deepRes.sources);
+                }
+              } catch (deepErr: any) {
+                console.warn("[Advisor Agent] deep_search quota/availability error:", deepErr?.message || deepErr);
+                // Return friendly message to model without failing request
+                toolOutput = "deep_search unavailable, proceed with search_web results only";
+              }
+            } else {
+              toolOutput = "Unknown tool requested.";
+            }
+
+            messages.push({
+              role: "tool",
+              tool_call_id: toolCall.id,
+              content: toolOutput
+            });
+          }
+
+          continue; // Model processes the tool results in next turn
+        }
+
+        // Final content returned
+        let content = message.content || "";
+        content = content.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+
+        if (content) {
+          console.log(`[Advisor Agent] Model ${model} successfully answered with ${collectedSources.length} sources`);
+          const uniqueSources = Array.from(
+            new Map(collectedSources.filter((s) => s.uri).map((s) => [s.uri, s])).values()
+          );
+
+          return {
+            answer: content,
+            sources: uniqueSources
+          };
+        }
+      }
+    } catch (err) {
+      console.warn(`Network/Fetch error with model ${model}:`, err);
+      lastError = err;
+    }
+  }
+
+  // Seamless failover to Gemini if all Groq models fail or exhaust quota
+  const geminiApiKey = process.env.GEMINI_API_KEY;
+  if (geminiApiKey) {
+    try {
+      console.log("[Advisor Agent] Attempting failover to Gemini 2.5 Flash...");
+      const tavilyFallback = await searchWeb(userQuestion).catch((err) => {
+        console.warn("[Advisor Agent] Tavily fallback error:", err?.message || err);
+        return { text: "Web search unavailable.", sources: [] };
+      });
+      const fallbackContext = `${contextBlock}\n\n--- SEARCH CONTEXT ---\n${tavilyFallback.text}\n\nUser Question: ${userQuestion}${
+        actualRetryInstruction ? `\n\n--- REVISION INSTRUCTION FROM VERIFIER AGENT ---\n${actualRetryInstruction}` : ""
+      }`;
+      const { GoogleGenAI } = await import("@google/genai");
+      const ai = new GoogleGenAI({ apiKey: geminiApiKey });
+      const geminiRes = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: `${systemPrompt}\n\n${fallbackContext}`,
+      });
+      if (geminiRes.text) {
+        return {
+          answer: geminiRes.text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim(),
+          sources: tavilyFallback.sources || []
+        };
+      }
+    } catch (geminiErr: any) {
+      console.error("[Advisor] Gemini fallback also failed:", geminiErr?.message || geminiErr);
+    }
+  }
+
+  console.error("All Advisor models failed. Last error:", lastError);
+  throw new Error("Failed to get response from Advisor model");
+}
+
+export interface VerificationResult {
+  passed: boolean;
+  issues: string[];
+}
+
+/**
+ * Verifier Agent running as a post-processing check on draft advisor responses.
+ * Uses a fast Groq model (openai/gpt-oss-20b) to verify that specific facts
+ * (prices, features, menu items, stats) about thin-data, unreachable, or un-audited
+ * companies are clearly labeled as general/unverified information.
+ */
+export async function verifyResponse(
+  draftAnswer: string,
+  competitorData?: string,
+  auditedCompanies?: string[]
+): Promise<VerificationResult> {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey || !draftAnswer) {
+    return { passed: true, issues: [] };
+  }
+
+  const companyMeta = parseAuditedCompanies(competitorData, auditedCompanies);
+  const statusLines = companyMeta.map(
+    (c) =>
+      `- ${c.name}: ${c.status.toUpperCase()} (${
+        c.status === "thin"
+          ? "thin-data: scraped successfully but pricing/features/dishes are unlisted or empty"
+          : c.status === "unreachable"
+          ? "unreachable: website could not be reached"
+          : "verified: full audit data extracted"
+      })`
+  );
+
+  const companiesContext =
+    statusLines.length > 0
+      ? statusLines.join("\n")
+      : "No companies verified in audit dossier.";
+
+  const verifierSystemPrompt = `You are a fact-checking verifier. You will be given a draft response and a list of companies with their audit status (verified / thin-data / unreachable / not-in-audit). Check whether the draft states any SPECIFIC fact (a price, a named feature, a menu item, a statistic) about a company that is thin-data, unreachable, or not-in-audit, WITHOUT clearly labeling it as general/unverified information.
+
+Respond with JSON: { "passed": boolean, "issues": string[] } — list any specific violations found, or an empty array if none.`;
+
+  const userContent = `COMPANIES AND AUDIT STATUS:
+${companiesContext}
+- Any other company not listed above: NOT-IN-AUDIT
+
+DRAFT RESPONSE TO VERIFY:
+"""
+${draftAnswer}
+"""`;
+
+  const checkerModels = [
+    "gpt-6-astra",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
+  ];
+
+  for (const model of checkerModels) {
+    try {
+      let baseURL = "https://api.groq.com/openai/v1/chat/completions";
+      let currentApiKey = apiKey;
+      if (model === "gpt-6-astra") {
+        baseURL = "https://api.experientiallabs.ai/v1/chat/completions";
+        currentApiKey = process.env.EXPLABS_API_KEY || "";
+      }
+
+      const res = await fetch(baseURL, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${currentApiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: verifierSystemPrompt },
+            { role: "user", content: userContent },
+          ],
+        }),
+      });
+
+      if (!res.ok) {
+        continue;
+      }
+
+      const data = await res.json();
+      const rawContent = data.choices?.[0]?.message?.content || "";
+      const parsed = JSON.parse(rawContent);
+      if (typeof parsed.passed === "boolean" && Array.isArray(parsed.issues)) {
+        return {
+          passed: parsed.passed,
+          issues: parsed.issues.map((i: any) => String(i)),
+        };
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  // If verifier call times out or encounters network issue, default to pass to avoid breaking chat
+  return { passed: true, issues: [] };
+}
