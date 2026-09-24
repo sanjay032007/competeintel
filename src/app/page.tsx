@@ -10,7 +10,7 @@ import AnalysisWizard from "@/components/analysis-wizard"
 import ComparisonView from "@/components/comparison-view"
 import { AuditReport } from "@/lib/mockData"
 import { stashAdvisorReport, retrieveAdvisorReport } from "@/lib/advisorSession"
-import { Plus, History, Globe, ArrowUpRight, Search, ShieldCheck, CheckCircle2, MessageSquare } from "lucide-react"
+import { Plus, History, Globe, ArrowUpRight, Search, ShieldCheck, CheckCircle2, MessageSquare, Sparkles, LogIn, AlertCircle, User } from "lucide-react"
 import { formatDate, formatDateTime } from "@/lib/utils"
 import { useAuth } from "@/lib/authContext"
 import AuthModal from "@/components/auth-modal"
@@ -29,11 +29,47 @@ export default function Home() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
   const [selectedReport, setSelectedReport] = useState<AuditReport | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
+  const [hasUsedFreeAudit, setHasUsedFreeAudit] = useState(false)
+
+  // Track guest audit status for unauthenticated visitors
+  useEffect(() => {
+    if (user) {
+      setHasUsedFreeAudit(false)
+      return
+    }
+
+    const checkGuestStatus = async () => {
+      try {
+        const res = await fetch("/api/guest-audit/status")
+        if (res.ok) {
+          const data = await res.json()
+          setHasUsedFreeAudit(Boolean(data.hasUsedFreeAudit))
+        }
+      } catch (err) {
+        console.warn("Failed to check guest audit status:", err)
+      }
+    }
+
+    checkGuestStatus()
+
+    const handleGuestAuditUsed = () => {
+      setHasUsedFreeAudit(true)
+    }
+
+    window.addEventListener("competeintel:guest-audit-used", handleGuestAuditUsed)
+    return () => {
+      window.removeEventListener("competeintel:guest-audit-used", handleGuestAuditUsed)
+    }
+  }, [user])
 
   const handleStartAudit = () => {
     if (user) {
       setIsWizardOpen(true)
+    } else if (!hasUsedFreeAudit) {
+      // First audit from new guest is allowed to run directly without signup!
+      setIsWizardOpen(true)
     } else {
+      // Free guest audit already used -> prompt signup
       setIsAuthModalOpen(true)
     }
   }
@@ -42,7 +78,7 @@ export default function Home() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const handleOpenWizardEvent = () => {
-        if (user) {
+        if (user || !hasUsedFreeAudit) {
           setIsWizardOpen(true)
         } else {
           setIsAuthModalOpen(true)
@@ -53,7 +89,7 @@ export default function Home() {
         window.removeEventListener("competeintel:open-wizard", handleOpenWizardEvent)
       }
     }
-  }, [user])
+  }, [user, hasUsedFreeAudit])
 
   // Check URL parameters once auth state has resolved
   useEffect(() => {
@@ -61,14 +97,14 @@ export default function Home() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search)
       if (params.get("new") === "1" || params.get("audit") === "new") {
-        if (user) {
+        if (user || !hasUsedFreeAudit) {
           setIsWizardOpen(true)
         } else {
           setIsAuthModalOpen(true)
         }
       }
     }
-  }, [isAuthLoading, user])
+  }, [isAuthLoading, user, hasUsedFreeAudit])
 
   // Check for shared report parameter or restore user audits on mount
   useEffect(() => {
@@ -264,11 +300,21 @@ export default function Home() {
                     <div className="mx-auto w-12 h-12 rounded-xl border border-border bg-accent text-primary flex items-center justify-center shadow-sm">
                       <Search className="h-5.5 w-5.5 stroke-[2]" />
                     </div>
+
+                    {!user && !hasUsedFreeAudit && (
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] font-bold">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>1 Free Guest Audit Included — No Signup Required</span>
+                      </div>
+                    )}
+
                     <h2 className="text-2xl font-black tracking-tight text-foreground font-serif-header">
                       Start Your First Competitor Audit
                     </h2>
                     <p className="text-xs text-muted-foreground leading-relaxed font-semibold max-w-md mx-auto">
-                      CompeteIntel queries live search engine indexes to discover direct competitors, scrapes landing pages, and compiles positioning matrices.
+                      {!user && !hasUsedFreeAudit
+                        ? "Run your first competitor audit completely free with search grounding and website extraction. Sign up anytime to run more audits, preserve history, and unlock the AI Advisor."
+                        : "CompeteIntel queries live search engine indexes to discover direct competitors, scrapes landing pages, and compiles positioning matrices."}
                     </p>
                   </div>
 
@@ -292,18 +338,82 @@ export default function Home() {
                   </div>
 
                   <div className="space-y-4 pt-2">
-                    <Button
-                      onClick={handleStartAudit}
-                      className="gap-2 rounded-lg font-black h-11 px-6 bg-primary text-primary-foreground border-2 border-primary/20 cursor-pointer paper-button uppercase tracking-wider text-[11px]"
-                    >
-                      <Plus className="h-4 w-4 stroke-[2.5]" />
-                      <span>Run Competitor Audit</span>
-                    </Button>
+                    {!user && hasUsedFreeAudit ? (
+                      <div className="space-y-3 max-w-md mx-auto">
+                        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-left space-y-1.5">
+                          <div className="flex items-center gap-2 font-bold text-xs text-amber-600 dark:text-amber-400">
+                            <AlertCircle className="h-4 w-4 shrink-0" />
+                            <span>You've used your free audit. Sign up to run more.</span>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground font-medium leading-relaxed">
+                            Create a free account to run unlimited competitor audits, save your analysis history, and chat with the AI Advisor.
+                          </p>
+                        </div>
+                        <Button
+                          onClick={() => setIsAuthModalOpen(true)}
+                          className="gap-2 rounded-lg font-black h-11 px-6 bg-primary text-primary-foreground border-2 border-primary/20 cursor-pointer paper-button uppercase tracking-wider text-[11px] w-full sm:w-auto"
+                        >
+                          <LogIn className="h-4 w-4 stroke-[2.5]" />
+                          <span>Sign Up to Run More Audits</span>
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        onClick={handleStartAudit}
+                        className="gap-2 rounded-lg font-black h-11 px-6 bg-primary text-primary-foreground border-2 border-primary/20 cursor-pointer paper-button uppercase tracking-wider text-[11px]"
+                      >
+                        {!user ? (
+                          <>
+                            <Sparkles className="h-4 w-4 stroke-[2.5]" />
+                            <span>Start Free Guest Audit</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="h-4 w-4 stroke-[2.5]" />
+                            <span>Run Competitor Audit</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
                   </div>
                 </motion.div>
               ) : (
                 /* Dashboard Header & Search grid */
                 <div id="audits" className="space-y-6 scroll-mt-24">
+                  {/* Guest status alert banner when audits are loaded */}
+                  {!user && (
+                    hasUsedFreeAudit ? (
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 gap-3">
+                        <div className="flex items-center gap-2.5 text-xs font-semibold">
+                          <AlertCircle className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>You've used your free audit. Sign up to run more audits and unlock the AI Advisor.</span>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => setIsAuthModalOpen(true)}
+                          className="h-8 px-4 text-[10px] font-black uppercase tracking-wider bg-primary text-primary-foreground shrink-0 cursor-pointer paper-button"
+                        >
+                          Sign Up for Free
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3.5 rounded-xl bg-primary/10 border border-primary/20 text-primary gap-3">
+                        <div className="flex items-center gap-2 text-xs font-semibold">
+                          <Sparkles className="h-4 w-4 shrink-0" />
+                          <span>Guest Mode: 1 free competitor audit available without signing up.</span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setIsAuthModalOpen(true)}
+                          className="h-7 px-3 text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                        >
+                          Sign In
+                        </Button>
+                      </div>
+                    )
+                  )}
+
                   {/* Header bar */}
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-border pb-4 gap-4">
                     <div>
@@ -470,8 +580,12 @@ export default function Home() {
               setIsAuthModalOpen(false)
               setIsWizardOpen(true)
             }}
-            title="Sign In to Run Audit"
-            subtitle="Please sign in or create an account to start competitor discovery and run intelligence audits."
+            title={hasUsedFreeAudit ? "You've Used Your Free Audit" : "Sign In to Run Audit"}
+            subtitle={
+              hasUsedFreeAudit
+                ? "You've used your free audit. Sign up to run more."
+                : "Please sign in or create an account to start competitor discovery and run intelligence audits."
+            }
           />
         )}
       </AnimatePresence>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { mapSupabaseUserToPublic } from "@/lib/auth";
+import { mapSupabaseUserToPublic, createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { z } from "zod";
 
@@ -58,7 +58,21 @@ export async function POST(req: NextRequest) {
 
     const user = mapSupabaseUserToPublic(data.user);
 
-    return NextResponse.json({ success: true, user }, { headers: rateLimitHeaders });
+    const res = NextResponse.json({ success: true, user }, { headers: rateLimitHeaders });
+
+    if (data.user?.id) {
+      const sessionToken = createSessionToken(data.user.id);
+      const isProduction = process.env.NODE_ENV === "production";
+      res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60,
+      });
+    }
+
+    return res;
   } catch (error: any) {
     console.error("Error in /api/auth/login:", error);
     return NextResponse.json(

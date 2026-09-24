@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Search, Loader2, Check, X, ShieldAlert, Cpu, Database, Layers, ArrowRight, Play, Terminal, CircleCheck, Globe, Copy, CheckCheck, Folder, FileCode, CheckCircle2, LocateFixed, AlertCircle, ExternalLink, Compass, Tag, Zap, Target, Radio, Crosshair, Gauge, Flame, TrendingDown, Navigation, ChevronRight, Info, Lightbulb, RotateCcw, Plus } from "lucide-react"
+import { Search, Loader2, Check, X, ShieldAlert, Cpu, Database, Layers, ArrowRight, Play, Terminal, CircleCheck, Globe, Copy, CheckCheck, Folder, FileCode, CheckCircle2, LocateFixed, AlertCircle, ExternalLink, Compass, Tag, Zap, Target, Radio, Crosshair, Gauge, Flame, TrendingDown, Navigation, ChevronRight, Info, Lightbulb, RotateCcw, Plus, Sparkles, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CompetitorItem, CompanyData, AuditReport, SchemaType, LocalFields, isCompetitorThinData } from "@/lib/mockData"
@@ -52,6 +52,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
   const [showManualFallback, setShowManualFallback] = useState(false)
   const [manualDescription, setManualDescription] = useState("")
   const [resolutionError, setResolutionError] = useState<string | null>(null)
+  const [guestGateError, setGuestGateError] = useState<string | null>(null)
 
   // Step 2 Grounding states
   const [isGrounding, setIsGrounding] = useState(false)
@@ -191,6 +192,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
     }
 
     setResolutionError(null)
+    setGuestGateError(null)
     setDiscoveryFallbackNotice(null)
     setIsGrounding(true)
 
@@ -203,6 +205,26 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
 
       // PATH A: Website URL given -> Scrape & Classify
       if (hasWebsite) {
+        const classifyRes = await fetch("/api/classify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ businessName, website, description, location })
+        })
+        if (!classifyRes.ok) {
+          const errData = await classifyRes.json().catch(() => null)
+          const errMsg = errData?.error || "Classification failed"
+          if (classifyRes.status === 403 || errData?.code === "GUEST_AUDIT_EXHAUSTED" || errMsg.includes("used your free audit")) {
+            setIsGrounding(false)
+            setGuestGateError(errMsg)
+            return
+          }
+          throw new Error(errMsg)
+        }
+        const classifyData = await classifyRes.json()
+        resolvedNiche = classifyData.niche
+        resolvedScale = classifyData.scale
+        setBusinessScale(resolvedScale)
+
         setSchemaType("scraped")
         setStep(2)
         setGroundingQueries([
@@ -211,19 +233,28 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
           { text: `Validating niche and operational scale...`, status: "pending" }
         ])
 
+      } else if (showManualFallback && manualDescription.trim().length > 0) {
+        // PATH C: User provided manual description after search yielded no results
         const classifyRes = await fetch("/api/classify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ businessName, website, description, location })
+          body: JSON.stringify({ businessName, description: manualDescription, location })
         })
-        if (!classifyRes.ok) throw new Error("Classification failed")
+        if (!classifyRes.ok) {
+          const errData = await classifyRes.json().catch(() => null)
+          const errMsg = errData?.error || "Classification failed"
+          if (classifyRes.status === 403 || errData?.code === "GUEST_AUDIT_EXHAUSTED" || errMsg.includes("used your free audit")) {
+            setIsGrounding(false)
+            setGuestGateError(errMsg)
+            return
+          }
+          throw new Error(errMsg)
+        }
         const classifyData = await classifyRes.json()
         resolvedNiche = classifyData.niche
         resolvedScale = classifyData.scale
         setBusinessScale(resolvedScale)
 
-      } else if (showManualFallback && manualDescription.trim().length > 0) {
-        // PATH C: User provided manual description after search yielded no results
         setSchemaType("local")
         setStep(2)
         setGroundingQueries([
@@ -231,17 +262,6 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
           { text: `Searching for local & regional competitors...`, status: "pending" },
           { text: `Configuring local comparison matrix...`, status: "pending" }
         ])
-
-        const classifyRes = await fetch("/api/classify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ businessName, description: manualDescription, location })
-        })
-        if (!classifyRes.ok) throw new Error("Classification failed")
-        const classifyData = await classifyRes.json()
-        resolvedNiche = classifyData.niche
-        resolvedScale = classifyData.scale
-        setBusinessScale(resolvedScale)
 
         setSelfLocalData({
           category: resolvedNiche,
@@ -252,12 +272,21 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
 
       } else {
         // PATH B: No website given -> Perform Gemini Search Grounding
-        setSchemaType("local")
         const resolveRes = await fetch("/api/resolve-business", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ businessName, location })
         })
+        if (!resolveRes.ok) {
+          const errData = await resolveRes.json().catch(() => null)
+          const errMsg = errData?.error || "Business resolution failed"
+          if (resolveRes.status === 403 || errData?.code === "GUEST_AUDIT_EXHAUSTED" || errMsg.includes("used your free audit")) {
+            setIsGrounding(false)
+            setGuestGateError(errMsg)
+            return
+          }
+          throw new Error(errMsg)
+        }
         const resolveData = await resolveRes.json()
 
         if (!resolveData.found || !resolveData.localData) {
@@ -268,6 +297,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
           return
         }
 
+        setSchemaType("local")
         setStep(2)
         setGroundingQueries([
           { text: `Resolved online footprint for ${businessName}...`, status: "done" },
@@ -340,6 +370,12 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
       
     } catch (err: any) {
       console.error(err)
+      if (err?.message?.includes("used your free audit")) {
+        setStep(1)
+        setIsGrounding(false)
+        setGuestGateError(err.message)
+        return
+      }
       setGroundingQueries(prev => prev.map(q => q.status === "active" ? { ...q, status: "error" } : q))
       setDiscoveryFallbackNotice("Live grounding encountered an issue. Please enter your direct competitors below to proceed:")
       setDiscoveredCompetitors([])
@@ -665,6 +701,18 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
       competitors: companiesData
     }
 
+    // If running as unauthenticated guest, record that the free audit has been completed
+    if (!user) {
+      try {
+        await fetch("/api/guest-audit/complete", { method: "POST" });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("competeintel:guest-audit-used"));
+        }
+      } catch (err) {
+        console.warn("[AnalysisWizard] Failed to record guest audit completion:", err);
+      }
+    }
+
     setCompletedReport(newReport)
   }
 
@@ -731,6 +779,45 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                 exit={{ opacity: 0, x: 10 }}
                 className="space-y-5"
               >
+                {guestGateError && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 space-y-2.5"
+                  >
+                    <div className="flex items-center gap-2 font-bold text-xs text-amber-600 dark:text-amber-400">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>{guestGateError}</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground font-medium leading-relaxed">
+                      Create a free account in seconds to run unlimited competitor audits, save your analysis history, and chat with the AI Advisor.
+                    </p>
+                    <div className="pt-1">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          onClose()
+                          onRequireAuth?.()
+                        }}
+                        className="h-8 px-4 text-[10px] font-black uppercase tracking-wider bg-primary text-primary-foreground gap-1.5 cursor-pointer paper-button"
+                      >
+                        <User className="h-3.5 w-3.5" />
+                        <span>Sign Up for Free</span>
+                      </Button>
+                    </div>
+                  </motion.div>
+                )}
+
+                {!user && !guestGateError && (
+                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-primary/10 border border-primary/20 text-xs text-muted-foreground font-medium">
+                    <span className="flex items-center gap-1.5 font-bold text-primary">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      1 Free Guest Audit
+                    </span>
+                    <span className="text-[11px] font-semibold text-foreground/80">No account required for your first audit</span>
+                  </div>
+                )}
+
                 <div className="space-y-1.5">
                   <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1">
                     Business Name <span className="text-primary">*</span>
@@ -1422,14 +1509,27 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
 
           <div className="flex items-center gap-3">
             {step === 1 && (
-              <Button
-                disabled={!businessName.trim() || (showManualFallback && !manualDescription.trim())}
-                onClick={runGroundingDiscovery}
-                className="gap-2 h-11 px-6 text-sm rounded font-bold shadow-md cursor-pointer paper-button"
-              >
-                <span>Start Grounded Search</span>
-                <ArrowRight className="h-4 w-4" />
-              </Button>
+              guestGateError ? (
+                <Button
+                  onClick={() => {
+                    onClose()
+                    onRequireAuth?.()
+                  }}
+                  className="gap-2 h-11 px-6 text-sm rounded font-bold shadow-md cursor-pointer paper-button bg-primary text-primary-foreground"
+                >
+                  <User className="h-4 w-4" />
+                  <span>Sign Up to Run More</span>
+                </Button>
+              ) : (
+                <Button
+                  disabled={!businessName.trim() || (showManualFallback && !manualDescription.trim())}
+                  onClick={runGroundingDiscovery}
+                  className="gap-2 h-11 px-6 text-sm rounded font-bold shadow-md cursor-pointer paper-button"
+                >
+                  <span>Start Grounded Search</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              )
             )}
 
             {step === 2 && !isGrounding && (

@@ -3,6 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { generateContentWithModelFallback } from "@/lib/geminiFallback";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { checkGuestAuditGate } from "@/lib/guestAudit";
 import { z } from "zod";
 
 const ClassifySchema = z.object({
@@ -23,6 +24,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Too many classification requests. Please wait a moment." },
         { status: 429 }
+      );
+    }
+
+    // Guest Audit Gate: 1 free audit for unauthenticated guests, unlimited for authenticated users
+    const guestGate = await checkGuestAuditGate(req);
+    if (!guestGate.allowed) {
+      return NextResponse.json(
+        {
+          error: "You've used your free audit. Sign up to run more.",
+          code: "GUEST_AUDIT_EXHAUSTED",
+        },
+        { status: 403 }
       );
     }
 
