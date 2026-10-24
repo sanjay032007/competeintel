@@ -163,53 +163,47 @@ export default function AuthModal({
       <div className="fixed inset-0" onClick={onClose} />
 
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        initial={{ opacity: 0, scale: 0.98, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 10 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-        className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl p-6 sm:p-7 space-y-5 paper-shadow folded-corner overflow-hidden"
+        exit={{ opacity: 0, scale: 0.98, y: 8 }}
+        transition={{ duration: 0.15, ease: "easeOut" }}
+        className="relative z-10 w-full max-w-sm rounded-lg border border-border bg-card p-6 space-y-4"
       >
-        {/* Top accent bar */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-primary" />
-
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
+          className="group absolute top-4 right-4 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-120 active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           aria-label="Close modal"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
         </button>
 
         {/* Header */}
-        <div className="space-y-1.5 text-center pt-1">
-          <div className="inline-flex p-2 rounded-xl border border-primary/20 bg-primary/10 text-primary mb-1">
-            <Cpu className="h-5 w-5" />
-          </div>
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground font-serif-header">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-foreground tracking-tight">
             {title}
           </h2>
-          <p className="text-xs text-muted-foreground font-medium max-w-xs mx-auto leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {subtitle}
           </p>
         </div>
 
         {/* Mode Switcher Tabs */}
-        <div className="grid grid-cols-2 p-1 rounded-xl bg-accent border border-border text-xs font-black uppercase tracking-wider">
+        <div className="grid grid-cols-2 p-0.5 rounded-md border border-border bg-muted/40 text-xs">
           <button
             type="button"
             onClick={() => {
               setMode("login");
               setError(null);
             }}
-            className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+            className={`py-1.5 rounded text-xs transition-all duration-120 cursor-pointer font-medium active:scale-[0.98] ${
               mode === "login"
-                ? "bg-card text-foreground shadow-sm border border-border"
+                ? "bg-card text-foreground border border-border shadow-2xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Sign In
+            Sign in
           </button>
           <button
             type="button"
@@ -217,27 +211,27 @@ export default function AuthModal({
               setMode("signup");
               setError(null);
             }}
-            className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+            className={`py-1.5 rounded text-xs transition-all duration-120 cursor-pointer font-medium active:scale-[0.98] ${
               mode === "signup"
-                ? "bg-card text-foreground shadow-sm border border-border"
+                ? "bg-card text-foreground border border-border shadow-2xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Create Account
+            Create account
           </button>
         </div>
 
         {/* Status Banners */}
         {error && (
-          <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold flex items-start gap-2 animate-fade-in">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div className="p-2.5 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-start gap-2">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center gap-2 animate-fade-in">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <div className="p-2.5 rounded-md bg-accent border border-border text-foreground text-xs flex items-center gap-2">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <span>{successMsg}</span>
           </div>
         )}
@@ -248,52 +242,50 @@ export default function AuthModal({
           variant="outline"
           disabled={isGoogleLoading || isSubmitting}
           onClick={handleGoogleLogin}
-          className="w-full gap-2.5 rounded-lg font-black h-11 bg-background text-foreground border border-border hover:bg-accent hover:border-primary/40 cursor-pointer text-xs uppercase tracking-wider transition-all shadow-sm flex items-center justify-center"
+          className="group w-full gap-2 h-9 rounded-md text-xs font-medium cursor-pointer active:scale-[0.98] transition-all duration-120 hover:border-foreground/20"
         >
           {isGoogleLoading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
               <span>Connecting to Google...</span>
             </>
           ) : (
             <>
-              <GoogleIcon className="h-4 w-4 shrink-0" />
-              <span>{mode === "login" ? "Sign In with Google" : "Sign Up with Google"}</span>
+              <GoogleIcon className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+              <span>{mode === "login" ? "Continue with Google" : "Sign up with Google"}</span>
             </>
           )}
         </Button>
 
         {/* Visual Divider */}
-        <div className="relative flex items-center justify-center my-0.5">
+        <div className="relative flex items-center justify-center my-1">
           <div className="border-t border-border w-full" />
-          <span className="bg-card px-3 text-[10px] uppercase tracking-widest text-muted-foreground font-black shrink-0">
+          <span className="bg-card px-2 text-[11px] text-muted-foreground shrink-0">
             or continue with email
           </span>
         </div>
 
         {/* Auth Form */}
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-3">
           {mode === "signup" && (
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                <User className="h-3 w-3 text-primary" />
-                <span>Full Name</span>
+              <label className="text-xs text-muted-foreground block">
+                Full name
               </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Jane Doe"
-                className="w-full h-10 px-3 rounded-lg border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+                placeholder="Jane Doe"
+                className="w-full h-8.5 px-2.5 rounded-md border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring focus:border-foreground/30 transition-all duration-120"
               />
             </div>
           )}
 
           <div className="space-y-1">
-            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-              <Mail className="h-3 w-3 text-primary" />
-              <span>Email Address</span>
+            <label className="text-xs text-muted-foreground block">
+              Email address
             </label>
             <input
               type="email"
@@ -301,18 +293,17 @@ export default function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
-              className="w-full h-10 px-3 rounded-lg border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+              className="w-full h-8.5 px-2.5 rounded-md border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring focus:border-foreground/30 transition-all duration-120"
             />
           </div>
 
           <div className="space-y-1">
             <div className="flex justify-between items-center">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                <Lock className="h-3 w-3 text-primary" />
-                <span>Password</span>
+              <label className="text-xs text-muted-foreground block">
+                Password
               </label>
               {mode === "signup" && (
-                <span className="text-[9px] text-muted-foreground">Min. 6 characters</span>
+                <span className="text-[10px] text-muted-foreground">Min. 6 characters</span>
               )}
             </div>
             <div className="relative">
@@ -322,14 +313,14 @@ export default function AuthModal({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full h-10 px-3 pr-10 rounded-lg border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all font-mono"
+                className="w-full h-8.5 px-2.5 pr-8 rounded-md border border-border bg-background text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring focus:border-foreground/30 transition-all duration-120 font-mono"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-all duration-120 active:scale-[0.90] cursor-pointer"
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               </button>
             </div>
           </div>
@@ -337,29 +328,18 @@ export default function AuthModal({
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="w-full gap-2 rounded-lg font-black h-11 bg-primary text-primary-foreground border-2 border-primary/25 cursor-pointer text-xs uppercase tracking-wider hover:bg-primary/90 transition-all mt-2 shadow-sm"
+            className="w-full gap-2 h-9 rounded-md text-xs font-medium mt-1 cursor-pointer active:scale-[0.98] transition-all duration-120 shadow-xs"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Authenticating...</span>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Signing in...</span>
               </>
             ) : (
-              <>
-                <span>{mode === "login" ? "Sign In & Launch Audit" : "Create Account & Launch Audit"}</span>
-                <ArrowRight className="h-4 w-4" />
-              </>
+              <span>{mode === "login" ? "Sign in" : "Create account"}</span>
             )}
           </Button>
         </form>
-
-        {/* Footer Note */}
-        <div className="pt-2 border-t border-border/60 text-center">
-          <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span>Secured with Supabase Auth & JWT Sessions</span>
-          </p>
-        </div>
       </motion.div>
     </div>
   );

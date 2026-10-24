@@ -2,13 +2,14 @@
 
 import { useState, useMemo, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { motion, AnimatePresence } from "framer-motion"
-import { ArrowLeft, Table, LayoutGrid, Download, Share2, Coins, ListChecks, Compass, Info, Check, MapPin, Users, FileJson, ExternalLink, AlertCircle, MessageSquare, Globe, Navigation, Layers } from "lucide-react"
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
+import { ArrowLeft, Table, LayoutGrid, Download, Share2, Coins, ListChecks, Compass, Info, MapPin, Users, FileJson, ExternalLink, AlertCircle, MessageSquare, Layers } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
 import { stashAdvisorReport } from "@/lib/advisorSession"
 import { AdvisorWorkspace } from "@/components/advisor-workspace"
+import { MOTION } from "@/lib/motion"
+import { useToast } from "@/components/ui/toast"
 
 interface ComparisonViewProps {
   report: AuditReport
@@ -27,9 +28,16 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
     router.push(`/advisor/${report.id}`)
   }
 
+  const { showToast } = useToast()
+  const prefersReducedMotion = useReducedMotion()
+  const hasMountedRef = useRef(false)
+
+  useEffect(() => {
+    hasMountedRef.current = true
+  }, [])
+
   const [viewMode, setViewMode] = useState<ViewMode>(isLocalScale ? "map" : "table")
   const [isExporting, setIsExporting] = useState(false)
-  const [exportMessage, setExportMessage] = useState<string | null>(null)
   const [activeMapPin, setActiveMapPin] = useState<number | null>(null)
   const [mapStyle, setMapStyle] = useState<"street" | "satellite">("satellite")
   const [L, setL] = useState<any>(null)
@@ -81,12 +89,11 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
   const handleExport = (type: "PDF" | "link" | "JSON") => {
     if (type === "PDF") {
       setIsExporting(true)
-      setExportMessage("Opening browser print settings... Choose 'Save as PDF' to export.")
+      showToast("Opening browser print settings... Choose 'Save as PDF' to export.", "info")
       setTimeout(() => {
         setIsExporting(false)
-        setExportMessage(null)
         window.print()
-      }, 1000)
+      }, 400)
     } else if (type === "JSON") {
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(report, null, 2))
       const downloadAnchor = document.createElement("a")
@@ -95,19 +102,16 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
       document.body.appendChild(downloadAnchor)
       downloadAnchor.click()
       downloadAnchor.remove()
-      setExportMessage("Success: Raw audit JSON data downloaded.")
-      setTimeout(() => setExportMessage(null), 3000)
+      showToast("Raw audit JSON data downloaded.", "success")
     } else {
       setIsExporting(true)
       const shareUrl = `${window.location.origin}/?report=${report.id}`
       navigator.clipboard.writeText(shareUrl).then(() => {
         setIsExporting(false)
-        setExportMessage(`Success: Shareable link copied to clipboard: ${shareUrl}`)
-        setTimeout(() => setExportMessage(null), 4000)
+        showToast("Shareable link copied to clipboard.", "success")
       }).catch(() => {
         setIsExporting(false)
-        setExportMessage("Error: Could not copy link to clipboard.")
-        setTimeout(() => setExportMessage(null), 3000)
+        showToast("Could not copy link to clipboard.", "error")
       })
     }
   }
@@ -284,25 +288,12 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
 
   const getAspectIcon = (aspect: string) => {
     const a = aspect.toLowerCase()
-    if (a.includes("summary") || a.includes("category")) return <ListChecks className="h-4 w-4 text-primary" />
-    if (a.includes("pricing")) return <Coins className="h-4 w-4 text-emerald-600" />
-    if (a.includes("features") || a.includes("offer")) return <Layers className="h-4 w-4 text-amber-500" />
-    if (a.includes("positioning") || a.includes("area")) return <Compass className="h-4 w-4 text-indigo-500" />
-    if (a.includes("team") || a.includes("contact")) return <Users className="h-4 w-4 text-blue-500" />
-    return <Info className="h-4 w-4 text-primary" />
-  }
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1 }
-    }
-  }
-
-  const cardVariants = {
-    hidden: { opacity: 0, y: 16 },
-    show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 90 } }
+    if (a.includes("summary") || a.includes("category")) return <ListChecks className="h-4 w-4 text-muted-foreground" />
+    if (a.includes("pricing")) return <Coins className="h-4 w-4 text-muted-foreground" />
+    if (a.includes("features") || a.includes("offer")) return <Layers className="h-4 w-4 text-muted-foreground" />
+    if (a.includes("positioning") || a.includes("area")) return <Compass className="h-4 w-4 text-muted-foreground" />
+    if (a.includes("team") || a.includes("contact")) return <Users className="h-4 w-4 text-muted-foreground" />
+    return <Info className="h-4 w-4 text-muted-foreground" />
   }
 
   const aspectsToRender = isLocalSchema 
@@ -312,210 +303,512 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       {/* Top Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
-        <div className="flex items-center gap-3 bg-card p-1 pr-4 rounded border border-border shadow-sm">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border pb-4">
+        <div className="flex items-center gap-3">
           <Button
             variant="outline"
             size="icon"
             onClick={onBack}
-            className="rounded shadow-sm border-border h-9 w-9 shrink-0 bg-card cursor-pointer"
+            className="group h-9 w-9 shrink-0 cursor-pointer active:scale-[0.96] transition-all duration-[120ms] hover:border-foreground/20"
+            aria-label="Back to audits"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-x-0.5" />
           </Button>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest leading-none">Active Analysis Matrix</span>
-            </div>
-            <h1 className="text-xl font-black tracking-tight text-foreground flex items-center gap-2 mt-0.5 leading-none font-serif-header">
-              {report.businessName} Audit Report
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              {report.businessName}
             </h1>
+            <p className="text-xs text-muted-foreground">
+              Audit report · {report.competitors.length} competitors found
+            </p>
           </div>
         </div>
 
         {/* View Mode controls & actions */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex rounded-lg bg-accent p-0.5 border border-border shadow-inner font-mono text-[9px] font-bold relative">
-            {/* Geographic Map Tab - Only available for local or regional scale */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* View switcher */}
+          <div className="relative inline-flex items-center rounded-full border border-border bg-muted/40 p-1 text-xs">
             {isLocalScale && (
               <button
+                type="button"
                 onClick={() => setViewMode("map")}
-                className={`p-1.5 px-3 rounded text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer relative z-10 ${viewMode === "map" ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                  viewMode === "map"
+                    ? "text-foreground font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
               >
-                <MapPin className="h-3.5 w-3.5" />
-                <span>Geographic Map</span>
                 {viewMode === "map" && (
-                  <motion.span
-                    layoutId="activeTabPill"
-                    className="absolute inset-0 bg-card rounded border border-border shadow-sm -z-10"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  <motion.div
+                    layoutId="comparisonTabIndicator"
+                    className="absolute inset-0 bg-card rounded-full shadow-2xs border border-border/60"
+                    transition={prefersReducedMotion ? { duration: 0 } : { duration: MOTION.duration.normal, ease: MOTION.ease }}
                   />
                 )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5" />
+                  <span>Map</span>
+                </span>
               </button>
             )}
-
             <button
+              type="button"
               onClick={() => setViewMode("table")}
-              className={`p-1.5 px-3 rounded text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer relative z-10 ${viewMode === "table" ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                viewMode === "table"
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              <Table className="h-3.5 w-3.5" />
-              <span>Matrix Table</span>
               {viewMode === "table" && (
-                <motion.span
-                  layoutId="activeTabPill"
-                  className="absolute inset-0 bg-card rounded border border-border shadow-sm -z-10"
-                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                <motion.div
+                  layoutId="comparisonTabIndicator"
+                  className="absolute inset-0 bg-card rounded-full shadow-2xs border border-border/60"
+                  transition={prefersReducedMotion ? { duration: 0 } : { duration: MOTION.duration.normal, ease: MOTION.ease }}
                 />
               )}
+              <span className="relative z-10 flex items-center gap-1.5">
+                <Table className="h-3.5 w-3.5" />
+                <span>Table</span>
+              </span>
             </button>
-            
             <button
+              type="button"
               onClick={() => setViewMode("cards")}
-              className={`p-1.5 px-3 rounded text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer relative z-10 ${viewMode === "cards" ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                viewMode === "cards"
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Aspect Cards</span>
               {viewMode === "cards" && (
-                <motion.span
-                  layoutId="activeTabPill"
-                  className="absolute inset-0 bg-card rounded border border-border shadow-sm -z-10"
-                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                <motion.div
+                  layoutId="comparisonTabIndicator"
+                  className="absolute inset-0 bg-card rounded-full shadow-2xs border border-border/60"
+                  transition={prefersReducedMotion ? { duration: 0 } : { duration: MOTION.duration.normal, ease: MOTION.ease }}
                 />
               )}
+              <span className="relative z-10 flex items-center gap-1.5">
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Aspects</span>
+              </span>
             </button>
-
             <button
+              type="button"
               onClick={() => setViewMode("advisor")}
-              className={`p-1.5 px-3 rounded text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer relative z-10 ${viewMode === "advisor" ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                viewMode === "advisor"
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              <MessageSquare className="h-3.5 w-3.5 text-primary" />
-              <span>Strategy Advisor</span>
               {viewMode === "advisor" && (
-                <motion.span
-                  layoutId="activeTabPill"
-                  className="absolute inset-0 bg-card rounded border border-border shadow-sm -z-10"
-                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                <motion.div
+                  layoutId="comparisonTabIndicator"
+                  className="absolute inset-0 bg-card rounded-full shadow-2xs border border-border/60"
+                  transition={prefersReducedMotion ? { duration: 0 } : { duration: MOTION.duration.normal, ease: MOTION.ease }}
                 />
               )}
+              <span className="relative z-10 flex items-center gap-1.5">
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>Advisor</span>
+              </span>
             </button>
           </div>
 
+          <div className="h-4 w-px bg-border hidden sm:block mx-1" />
+
+          {/* Action buttons */}
           <Button
             variant="outline"
             size="sm"
             disabled={isExporting}
+            isLoading={isExporting}
             onClick={() => handleExport("PDF")}
-            className="gap-1.5 h-9 text-xs rounded border-border font-bold cursor-pointer paper-button bg-card"
+            className="group gap-1.5 h-8 px-3 rounded-full text-xs cursor-pointer active:scale-[0.98] transition-all duration-[120ms] hover:border-foreground/30 shadow-2xs"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-y-0.5" />
             <span>Export PDF</span>
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => handleExport("link")}
-            className="gap-1.5 h-9 text-xs rounded font-bold cursor-pointer paper-button bg-card border border-border"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>Share Report</span>
           </Button>
 
           <Button
             variant="outline"
             size="sm"
             onClick={() => handleExport("JSON")}
-            className="gap-1.5 h-9 text-xs rounded font-bold cursor-pointer paper-button bg-card border border-border"
+            className="group gap-1.5 h-8 px-3 rounded-full text-xs cursor-pointer active:scale-[0.98] transition-all duration-[120ms] hover:border-foreground/30 shadow-2xs"
           >
-            <FileJson className="h-3.5 w-3.5 text-primary" />
+            <FileJson className="h-3.5 w-3.5 transition-transform duration-150 group-hover:scale-110" />
             <span>Export JSON</span>
           </Button>
 
           <Button
+            variant="outline"
             size="sm"
-            onClick={handleOpenAdvisor}
-            className="gap-1.5 h-9 text-xs rounded font-bold cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 border border-primary/25 shadow-sm"
+            onClick={() => handleExport("link")}
+            className="group gap-1.5 h-8 px-3 rounded-full text-xs cursor-pointer active:scale-[0.98] transition-all duration-[120ms] hover:border-foreground/30 shadow-2xs"
           >
-            <MessageSquare className="h-3.5 w-3.5" />
-            <span>Open Strategy Advisor</span>
+            <Share2 className="h-3.5 w-3.5 transition-transform duration-150 group-hover:rotate-12" />
+            <span>Share</span>
           </Button>
         </div>
       </div>
 
-      {/* Export status notifier */}
-      {exportMessage && (
-        <div className={`p-3.5 rounded border text-xs font-bold text-center transition-all ${exportMessage.includes("Success") ? "bg-green-500/5 border-green-500/20 text-green-700 dark:text-green-400" : "bg-primary/5 border-primary/20 text-primary animate-pulse"}`}>
-          {exportMessage}
+      {/* Target profile context with Double-Bezel Architecture */}
+      <div className="p-1 rounded-2xl border border-border/80 bg-muted/20 shadow-xs">
+        <div className="p-4 sm:p-5 rounded-[calc(1rem-2px)] bg-card border border-border/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Target profile</span>
+            <span>·</span>
+            <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border text-[10px] uppercase font-mono font-medium">
+              {report.scale} scale
+            </span>
+            <span>·</span>
+            <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border text-[10px] uppercase font-mono font-medium">
+              {isLocalSchema ? "Local schema" : "Website schema"}
+            </span>
+            {report.location && (
+              <>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                  <MapPin className="h-3 w-3 text-primary" />
+                  {report.location}
+                </span>
+              </>
+            )}
+          </div>
+          <p className="text-sm text-foreground leading-relaxed">
+            {report.description}
+          </p>
+        </div>
+      </div>
+
+      {/* VIEW MODES CONTAINER WITH 180MS CROSS-FADE AND FIXED MIN-HEIGHT */}
+      <div className="min-h-[500px]">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={viewMode}
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
+          >
+            {/* VIEW MODE 1: MATRIX TABLE */}
+            {viewMode === "table" && (
+              <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                <table className="w-full border-collapse text-left min-w-[800px]">
+                  <thead>
+                    <tr className="bg-muted/40 border-b border-border">
+                      <th className="p-3.5 text-xs font-semibold text-muted-foreground w-[200px] border-r border-border">
+                        Aspect
+                      </th>
+                      {report.competitors.map((comp, idx) => (
+                        <th
+                          key={idx}
+                          className={`p-3.5 text-sm font-semibold border-r border-border last:border-0 ${comp.isSelf ? "bg-muted/20" : ""}`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-7 w-7 rounded-full border border-border bg-muted text-xs font-medium flex items-center justify-center shrink-0 text-foreground">
+                              {comp.name[0]?.toUpperCase() || "C"}
+                            </div>
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-foreground font-semibold">{comp.name}</span>
+                                {comp.isSelf && (
+                                  <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-foreground border border-border">
+                                    Target
+                                  </span>
+                                )}
+                                {comp.insufficientData && (
+                                  <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">
+                                    Unreachable
+                                  </span>
+                                )}
+                                {!comp.isSelf && !comp.insufficientData && isCompetitorThinData(comp) && (
+                                  <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">
+                                    Limited data
+                                  </span>
+                                )}
+                              </div>
+                              {comp.domain && (
+                                <a
+                                  href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+                                  title={`Visit ${comp.name} website (${comp.domain})`}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <span className="truncate max-w-[140px]">{comp.domain}</span>
+                                  <ExternalLink className="h-3 w-3 opacity-70" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {aspectsToRender.map((aspect, aspectIdx) => {
+                      const shouldAnimate = !hasMountedRef.current && aspectIdx < 8 && !prefersReducedMotion
+                      return (
+                        <motion.tr
+                          key={aspectIdx}
+                          initial={shouldAnimate ? { opacity: 0, y: 8 } : false}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: MOTION.duration.normal,
+                            delay: shouldAnimate ? aspectIdx * 0.03 : 0,
+                            ease: MOTION.ease
+                          }}
+                          className="border-b border-border/70 hover:bg-muted/20 transition-colors last:border-0"
+                        >
+                          <td className="p-3.5 text-xs font-medium text-muted-foreground border-r border-border bg-muted/20 align-top">
+                            <div className="flex items-center gap-2">
+                              {getAspectIcon(aspect)}
+                              <span>{aspect}</span>
+                            </div>
+                          </td>
+                          {report.competitors.map((comp, compIdx) => {
+                            let textVal = ""
+                            let listVal: string[] | undefined = undefined
+
+                            if (isLocalSchema) {
+                              if (aspect === "Category") textVal = comp.category || comp.productSummary || "Local Business"
+                              else if (aspect === "What They Offer") listVal = comp.whatTheyOffer || comp.keyFeatures || []
+                              else if (aspect === "Service Area") textVal = comp.serviceArea || comp.address || report.location || "Local Region"
+                              else if (aspect === "Contact Info") textVal = comp.contactInfo || comp.positioning || "Public Listing"
+                            } else {
+                              if (aspect === "Product Summary") textVal = comp.productSummary || "Summary"
+                              else if (aspect === "Pricing") textVal = comp.pricing || "Not publicly listed"
+                              else if (aspect === "Key Features") listVal = comp.keyFeatures || []
+                              else if (aspect === "Positioning") textVal = comp.positioning || "Not publicly listed"
+                              else if (aspect === "Team Signal") textVal = comp.teamSignal || "Not publicly listed"
+                            }
+
+                            const isUnreachable = comp.insufficientData || textVal === "Website unreachable or returned no content"
+
+                            return (
+                              <td
+                                key={compIdx}
+                                className={`p-3.5 text-xs leading-relaxed border-r border-border last:border-0 align-top ${comp.isSelf ? "bg-muted/10 font-medium text-foreground" : "text-muted-foreground"}`}
+                              >
+                                {isUnreachable ? (
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                                    <AlertCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                    <span>Website unreachable</span>
+                                  </span>
+                                ) : listVal && listVal.length > 0 ? (
+                                  <div className="space-y-1">
+                                    {listVal.map((item, iidx) => (
+                                      <div key={iidx} className="flex items-start gap-1.5 text-xs text-foreground">
+                                        <span className="text-muted-foreground select-none">•</span>
+                                        <span>{item}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-foreground">{textVal}</span>
+                                )}
+                              </td>
+                            )
+                          })}
+                        </motion.tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+      {/* VIEW MODE 2: GEOGRAPHIC MAP (Only rendered for local or regional scale audits) */}
+      {isLocalScale && (
+        <div className={viewMode === "map" ? "block" : "hidden"}>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 h-[500px] bg-muted/20 border border-border rounded-lg relative overflow-hidden flex items-center justify-center">
+              {/* Street-Level Leaflet Container */}
+              <div className="absolute inset-0 z-0 bg-background" ref={mapRef} />
+              
+              {report.competitors.filter(c => c.lat !== undefined && c.lng !== undefined).length === 0 && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-xs z-10 text-center p-6">
+                  <MapPin className="h-6 w-6 text-muted-foreground mb-2" />
+                  <h3 className="text-sm font-semibold text-foreground">No geographic data</h3>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-sm">No valid coordinates were returned for these competitors.</p>
+                </div>
+              )}
+              
+              <div className="absolute top-3 left-3 flex gap-2 z-[400]">
+                <span className="text-xs font-medium bg-background border border-border px-2 py-1 rounded shadow-xs text-foreground flex items-center gap-1.5">
+                  <MapPin className="h-3 w-3 text-muted-foreground" /> Market radius
+                </span>
+              </div>
+
+              <div className="absolute top-3 right-3 flex gap-2 z-[400]">
+                <button
+                  type="button"
+                  onClick={() => setMapStyle(mapStyle === "street" ? "satellite" : "street")}
+                  className="text-xs font-medium bg-background border border-border px-2.5 py-1.5 rounded shadow-xs text-foreground hover:bg-muted transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <Layers className="h-3 w-3 text-muted-foreground" />
+                  <span>{mapStyle === "street" ? "Satellite" : "Street"}</span>
+                </button>
+              </div>
+            </div>
+            
+            <div className="lg:col-span-1 h-[500px] overflow-y-auto space-y-3 pr-1">
+              {report.competitors.map((comp, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => setActiveMapPin(idx)}
+                  className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${activeMapPin === idx ? "border-foreground bg-muted/20" : "border-border bg-card hover:bg-muted/10"}`}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h4 className="font-semibold text-sm text-foreground truncate">{comp.name}</h4>
+                        {comp.isSelf && <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-foreground border border-border">Target</span>}
+                        {comp.insufficientData && <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">Unreachable</span>}
+                        {!comp.isSelf && !comp.insufficientData && isCompetitorThinData(comp) && <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">Limited data</span>}
+                      </div>
+                      {comp.address && (
+                        <div className="mt-1 text-xs text-muted-foreground space-y-0.5">
+                          <p className="truncate">{comp.address}</p>
+                          {comp.lat !== undefined && comp.lng !== undefined && (
+                            <p className="text-[11px] text-muted-foreground">
+                              {comp.lat.toFixed(4)}°N, {comp.lng.toFixed(4)}°E
+                              {!comp.isSelf && selfComp && selfComp.lat !== undefined && selfComp.lng !== undefined && (
+                                <span> · {calculateDistance(selfComp.lat, selfComp.lng, comp.lat, comp.lng)}</span>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="h-6 w-6 rounded-full border border-border bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground shrink-0 ml-2">
+                      {comp.name[0]?.toUpperCase() || "C"}
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2 mt-2 pt-2 border-t border-border/50 text-xs">
+                    {isLocalSchema ? (
+                      <>
+                        <div>
+                          <span className="text-muted-foreground block text-[11px]">Category</span>
+                          <p className="font-medium text-foreground">{comp.category || "Local service"}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground block text-[11px]">Offers</span>
+                          <div className="flex flex-wrap gap-1 mt-0.5">
+                            {(comp.whatTheyOffer || comp.keyFeatures || []).slice(0, 2).map((item, fidx) => (
+                              <span key={fidx} className="px-1.5 py-0.5 rounded border border-border bg-muted text-[10px] text-foreground">
+                                {item}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <span className="text-muted-foreground block text-[11px]">Pricing</span>
+                          <p className="font-medium text-foreground">{comp.pricing || "Not listed"}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground block text-[11px]">Features</span>
+                          <div className="flex flex-wrap gap-1 mt-0.5">
+                            {(comp.keyFeatures || []).slice(0, 2).map((feat, fidx) => (
+                              <span key={fidx} className="px-1.5 py-0.5 rounded border border-border bg-muted text-[10px] text-foreground">
+                                {feat}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Business Meta summary */}
-      <Card className="bg-card shadow-sm border border-border overflow-hidden relative paper-shadow folded-corner">
-        <div className="absolute top-0 bottom-0 left-0 w-1 bg-primary" />
-        <CardContent className="p-5 flex items-start gap-4">
-          <div className="p-2.5 rounded border border-border bg-accent text-primary flex items-center justify-center shrink-0 mt-1">
-            <Info className="h-5 w-5" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <p className="text-[9px] font-black text-primary uppercase tracking-widest">Target Profile Context</p>
-              <span className="text-[9px] font-black bg-accent border border-border px-1.5 rounded text-muted-foreground uppercase">{report.scale} Scale</span>
-              <span className="text-[9px] font-black bg-primary/10 border border-primary/20 px-1.5 rounded text-primary uppercase">{isLocalSchema ? "Local Schema" : "Website Schema"}</span>
-              {report.location && (
-                <span className="text-[9px] font-black bg-accent border border-border px-1.5 rounded text-muted-foreground uppercase flex items-center gap-1">
-                  <MapPin className="h-2.5 w-2.5" /> {report.location}
-                </span>
-              )}
-            </div>
-            <p className="text-sm font-semibold text-foreground leading-relaxed">
-              &quot;{report.description}&quot;
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      {/* VIEW MODE 3: ASPECT CARDS */}
+      {viewMode === "cards" && (
+        <div className="space-y-6">
+          {aspectsToRender.map((aspect, aspectIdx) => (
+            <div key={aspectIdx} className="space-y-3">
+              <div className="flex items-center gap-2 pb-2 border-b border-border">
+                {getAspectIcon(aspect)}
+                <h2 className="text-sm font-semibold text-foreground">{aspect}</h2>
+              </div>
 
-      {/* VIEW MODE 1: MATRIX TABLE */}
-      {viewMode === "table" && (
-        <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="overflow-x-auto rounded border border-border bg-card shadow-sm"
-        >
-          <table className="w-full border-collapse text-left min-w-[900px]">
-            <thead>
-              <tr className="bg-accent/40 border-b border-border">
-                <th className="p-5 text-xs font-black text-muted-foreground uppercase tracking-widest w-[210px] border-r border-border font-serif-header">
-                  Comparison Aspect
-                </th>
-                {report.competitors.map((comp, idx) => (
-                  <th
-                    key={idx}
-                    className={`p-5 text-sm font-black border-r border-border last:border-0 relative font-serif-header ${comp.isSelf ? "bg-primary/[0.04] dark:bg-primary/[0.02]" : ""}`}
-                  >
-                    {comp.isSelf && (
-                      <div className="absolute top-0 left-0 right-0 h-1 bg-primary" />
-                    )}
-                    <div className="flex items-center gap-3">
-                      <div className={`h-8 w-8 rounded-full border border-dashed text-xs font-serif-header font-black flex items-center justify-center shrink-0 rotate-[-3deg] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.15)] ${comp.isSelf ? "border-primary/45 bg-accent/40 text-primary" : "border-zinc-400 bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"}`}>
-                        {comp.name[0].toUpperCase()}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {report.competitors.map((comp, compIdx) => {
+                  let cellContent: React.ReactNode = null
+                  
+                  if (comp.insufficientData) {
+                    cellContent = (
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground py-1">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                        <span>Website unreachable</span>
                       </div>
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-foreground font-black tracking-tight">{comp.name}</span>
+                    )
+                  } else if (isLocalSchema) {
+                    if (aspect === "Category") cellContent = <p className="text-xs font-medium text-foreground">{comp.category || comp.productSummary}</p>
+                    else if (aspect === "Service Area") cellContent = <p className="text-xs text-foreground">{comp.serviceArea || comp.address || report.location}</p>
+                    else if (aspect === "Contact Info") cellContent = <p className="text-xs text-foreground">{comp.contactInfo || comp.positioning}</p>
+                    else if (aspect === "What They Offer") {
+                      const offers = comp.whatTheyOffer || comp.keyFeatures || []
+                      cellContent = (
+                        <div className="space-y-1">
+                          {offers.map((item, fidx) => (
+                            <div key={fidx} className="flex items-start gap-1.5 text-xs text-foreground">
+                              <span className="text-muted-foreground select-none">•</span>
+                              <span>{item}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    }
+                  } else {
+                    if (aspect === "Product Summary") cellContent = <p className="text-xs text-foreground leading-relaxed">{comp.productSummary}</p>
+                    else if (aspect === "Pricing") cellContent = <p className="text-xs font-semibold text-foreground">{comp.pricing}</p>
+                    else if (aspect === "Positioning") cellContent = <p className="text-xs text-foreground leading-relaxed">{comp.positioning}</p>
+                    else if (aspect === "Team Signal") cellContent = <p className="text-xs text-muted-foreground">{comp.teamSignal || "Not publicly listed"}</p>
+                    else if (aspect === "Key Features") {
+                      const feats = comp.keyFeatures || []
+                      cellContent = (
+                        <div className="space-y-1">
+                          {feats.map((feat, fidx) => (
+                            <div key={fidx} className="flex items-start gap-1.5 text-xs text-foreground">
+                              <span className="text-muted-foreground select-none">•</span>
+                              <span>{feat}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    }
+                  }
+
+                  return (
+                    <div
+                      key={compIdx}
+                      className="rounded-lg border border-border bg-card p-4 space-y-3"
+                    >
+                      <div className="flex justify-between items-start gap-2 border-b border-border/50 pb-2">
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                          <span className="text-xs font-semibold text-foreground truncate">
+                            {comp.name}
+                          </span>
                           {comp.isSelf && (
-                            <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/20 uppercase tracking-wide">
+                            <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-foreground border border-border">
                               Target
                             </span>
                           )}
                           {comp.insufficientData && (
-                            <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase tracking-wide">
+                            <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">
                               Unreachable
-                            </span>
-                          )}
-                          {!comp.isSelf && !comp.insufficientData && isCompetitorThinData(comp) && (
-                            <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase tracking-wide">
-                              Limited Data
                             </span>
                           )}
                         </div>
@@ -524,317 +817,22 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                             href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[10px] text-primary hover:text-primary/80 font-bold underline flex items-center gap-1 mt-0.5 transition-colors cursor-pointer group"
+                            className="text-xs text-primary hover:underline inline-flex items-center gap-1 shrink-0"
                             title={`Visit ${comp.name} website (${comp.domain})`}
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <span className="truncate max-w-[140px]">{comp.domain}</span>
-                            <ExternalLink className="h-2.5 w-2.5 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
+                            <span>{comp.domain}</span>
+                            <ExternalLink className="h-3 w-3 opacity-70" />
                           </a>
                         )}
                       </div>
+                      <div className="text-xs text-foreground">
+                        {cellContent}
+                      </div>
                     </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {aspectsToRender.map((aspect, aspectIdx) => (
-                <tr key={aspectIdx} className="border-b border-border/70 hover:bg-accent/10 transition-colors last:border-0">
-                  <td className="p-5 font-black text-xs text-foreground uppercase tracking-wider border-r border-border bg-accent/20 font-serif-header">
-                    <div className="flex items-center gap-2">
-                      {getAspectIcon(aspect)}
-                      <span>{aspect}</span>
-                    </div>
-                  </td>
-                  {report.competitors.map((comp, compIdx) => {
-                    let textVal = ""
-                    let listVal: string[] | undefined = undefined
-
-                    if (isLocalSchema) {
-                      if (aspect === "Category") textVal = comp.category || comp.productSummary || "Local Business"
-                      else if (aspect === "What They Offer") listVal = comp.whatTheyOffer || comp.keyFeatures || []
-                      else if (aspect === "Service Area") textVal = comp.serviceArea || comp.address || report.location || "Local Region"
-                      else if (aspect === "Contact Info") textVal = comp.contactInfo || comp.positioning || "Public Listing"
-                    } else {
-                      if (aspect === "Product Summary") textVal = comp.productSummary || "Summary"
-                      else if (aspect === "Pricing") textVal = comp.pricing || "Not publicly listed"
-                      else if (aspect === "Key Features") listVal = comp.keyFeatures || []
-                      else if (aspect === "Positioning") textVal = comp.positioning || "Not publicly listed"
-                      else if (aspect === "Team Signal") textVal = comp.teamSignal || "Not publicly listed"
-                    }
-
-                    const isUnreachable = comp.insufficientData || textVal === "Website unreachable or returned no content"
-
-                    return (
-                      <td
-                        key={compIdx}
-                        className={`p-5 text-xs leading-relaxed font-semibold border-r border-border last:border-0 align-top ${comp.isSelf ? "bg-primary/[0.04] dark:bg-primary/[0.02] text-foreground font-bold" : "text-muted-foreground"}`}
-                      >
-                        {isUnreachable ? (
-                          <span className="italic text-muted-foreground/70 flex items-center gap-1.5 text-[11px]">
-                            <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                            <span>Website unreachable (no data)</span>
-                          </span>
-                        ) : listVal && listVal.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {listVal.map((item, iidx) => (
-                              <span key={iidx} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-card border border-border text-[10px] font-bold text-foreground shadow-sm">
-                                <Check className="h-3 w-3 text-emerald-600 shrink-0 stroke-[3]" />
-                                <span>{item}</span>
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span>{textVal}</span>
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </motion.div>
-      )}
-
-      {/* VIEW MODE 2: GEOGRAPHIC MAP (Only rendered for local or regional scale audits) */}
-      {isLocalScale && (
-        <div className={viewMode === "map" ? "block" : "hidden"}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-[500px] bg-accent/20 border border-border rounded-xl relative overflow-hidden shadow-inner flex items-center justify-center">
-            {/* Real Street-Level OpenStreetMap Container */}
-            <div className="absolute inset-0 z-0 bg-background" ref={mapRef} />
-            
-            {report.competitors.filter(c => c.lat !== undefined && c.lng !== undefined).length === 0 && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/50 backdrop-blur-sm z-10 text-center p-6">
-                <MapPin className="h-8 w-8 text-muted-foreground mb-3" />
-                <h3 className="text-sm font-black text-foreground uppercase tracking-widest font-serif-header">No Geographic Data</h3>
-                <p className="text-xs text-muted-foreground mt-2 max-w-sm">The grounding engine did not return reliable coordinates for these competitors to render on the map.</p>
-              </div>
-            )}
-            
-            <div className="absolute top-4 left-4 flex gap-2 z-[400]">
-              <span className="text-[10px] font-black uppercase tracking-widest bg-background border border-border px-2 py-1 rounded shadow-sm text-foreground flex items-center gap-1.5">
-                <MapPin className="h-3 w-3 text-primary" /> Local Market Radius
-              </span>
-            </div>
-
-            <div className="absolute top-4 right-4 flex gap-2 z-[400]">
-              <button
-                onClick={() => setMapStyle(mapStyle === "street" ? "satellite" : "street")}
-                className="text-[9px] font-black uppercase tracking-widest bg-background/95 backdrop-blur-xs border border-border px-2.5 py-1.5 rounded shadow-sm text-foreground hover:bg-accent transition-all cursor-pointer font-sans active:scale-95 flex items-center gap-1.5"
-              >
-                <Layers className="h-3 w-3 text-primary" />
-                <span>{mapStyle === "street" ? "Satellite Layer" : "Street Layer"}</span>
-              </button>
-            </div>
-          </div>
-          
-          <div className="lg:col-span-1 h-[500px] overflow-y-auto space-y-4 pr-2">
-            {report.competitors.map((comp, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: idx * 0.1 }}
-                onClick={() => setActiveMapPin(idx)}
-                className={`p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden paper-shadow ${comp.isSelf ? "border-primary bg-primary/5" : "border-border bg-card"} ${activeMapPin === idx ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`}
-              >
-                {comp.isSelf && <div className="absolute top-0 left-0 bottom-0 w-1 bg-primary" />}
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h4 className="font-extrabold text-sm text-foreground font-serif-header">{comp.name}</h4>
-                      {comp.isSelf && <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary uppercase tracking-wide">Target</span>}
-                      {comp.insufficientData && <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase tracking-wide">Unreachable</span>}
-                      {!comp.isSelf && !comp.insufficientData && isCompetitorThinData(comp) && <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase tracking-wide">Limited Data</span>}
-                    </div>
-                    {comp.address && (
-                      <div className="space-y-1 mt-1.5">
-                        <div className="text-[10px] text-primary font-bold flex items-center gap-1 bg-primary/10 px-2 py-1 rounded border border-primary/20">
-                          <MapPin className="h-3 w-3 shrink-0 text-primary" />
-                          <span className="truncate"><b>Exact:</b> {comp.address}</span>
-                        </div>
-                        {comp.lat !== undefined && comp.lng !== undefined && (
-                          <div className="flex items-center gap-1.5 font-mono text-[8.5px] text-muted-foreground flex-wrap">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-accent/60 border border-border">
-                              <Globe className="h-2.5 w-2.5 text-primary shrink-0" />
-                              <span>{comp.lat.toFixed(4)}°N, {comp.lng.toFixed(4)}°E</span>
-                            </span>
-                            {!comp.isSelf && selfComp && selfComp.lat !== undefined && selfComp.lng !== undefined && (
-                              <span className="text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1">
-                                <Navigation className="h-2.5 w-2.5 shrink-0" />
-                                <span>{calculateDistance(selfComp.lat, selfComp.lng, comp.lat, comp.lng) || "Local"}</span>
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className={`h-6 w-6 rounded-full border border-dashed flex items-center justify-center text-[10px] font-black font-serif-header rotate-[-3deg] ${comp.isSelf ? "border-primary text-primary" : "border-muted-foreground text-muted-foreground"}`}>
-                    {comp.name[0]}
-                  </div>
-                </div>
-                
-                <div className="space-y-3 mt-3">
-                  {isLocalSchema ? (
-                    <>
-                      <div>
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest block mb-0.5">Category</span>
-                        <p className="text-xs font-semibold text-foreground">{comp.category || "Local Service"}</p>
-                      </div>
-                      <div>
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest block mb-1">What They Offer</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(comp.whatTheyOffer || comp.keyFeatures || []).slice(0, 2).map((item, fidx) => (
-                            <span key={fidx} className="px-2 py-0.5 rounded border border-border bg-accent text-[9px] font-bold text-foreground">
-                              {item}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div>
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest block mb-0.5">Pricing</span>
-                        <p className="text-xs font-semibold text-foreground">{comp.pricing}</p>
-                      </div>
-                      <div>
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest block mb-1">Key Features</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(comp.keyFeatures || []).slice(0, 2).map((feat, fidx) => (
-                            <span key={fidx} className="px-2 py-0.5 rounded border border-border bg-accent text-[9px] font-bold text-foreground">
-                              {feat}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </div>
-      )}
-
-      {/* VIEW MODE 3: ASPECT CARDS */}
-      {viewMode === "cards" && (
-        <div className="space-y-8">
-          {aspectsToRender.map((aspect, aspectIdx) => (
-            <div key={aspectIdx} className="space-y-3.5">
-              <div className="flex items-center gap-2.5 pb-2 border-b border-border">
-                <div className="p-2 rounded bg-accent border border-border shadow-sm flex items-center justify-center">
-                  {getAspectIcon(aspect)}
-                </div>
-                <h3 className="text-base font-black text-foreground uppercase tracking-wider font-serif-header">{aspect}</h3>
-              </div>
-
-              <motion.div 
-                variants={containerVariants}
-                initial="hidden"
-                animate="show"
-                className="grid grid-cols-1 md:grid-cols-3 gap-6"
-              >
-                {report.competitors.map((comp, compIdx) => {
-                  let cellContent: React.ReactNode = null
-                  
-                  if (comp.insufficientData) {
-                    cellContent = (
-                      <div className="flex items-center gap-2 text-xs italic text-muted-foreground/75 py-2">
-                        <AlertCircle className="h-4 w-4 text-amber-500 shrink-0" />
-                        <span>Website unreachable or returned no content</span>
-                      </div>
-                    )
-                  } else if (isLocalSchema) {
-                    if (aspect === "Category") cellContent = <p className="leading-relaxed font-bold">{comp.category || comp.productSummary}</p>
-                    else if (aspect === "Service Area") cellContent = <p className="leading-relaxed">{comp.serviceArea || comp.address || report.location}</p>
-                    else if (aspect === "Contact Info") cellContent = <p className="leading-relaxed font-semibold">{comp.contactInfo || comp.positioning}</p>
-                    else if (aspect === "What They Offer") {
-                      const offers = comp.whatTheyOffer || comp.keyFeatures || []
-                      cellContent = (
-                        <div className="flex flex-wrap gap-2 mt-1">
-                          {offers.map((item, fidx) => (
-                            <span key={fidx} className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-accent border border-border text-[10px] font-bold text-foreground">
-                              <Check className="h-3 w-3 text-emerald-600 shrink-0 stroke-[3]" />
-                              <span>{item}</span>
-                            </span>
-                          ))}
-                        </div>
-                      )
-                    }
-                  } else {
-                    if (aspect === "Product Summary") cellContent = <p className="leading-relaxed">{comp.productSummary}</p>
-                    else if (aspect === "Pricing") cellContent = <p className="font-bold text-primary">{comp.pricing}</p>
-                    else if (aspect === "Positioning") cellContent = <p className="leading-relaxed italic">{comp.positioning}</p>
-                    else if (aspect === "Team Signal") cellContent = <p className="leading-relaxed text-muted-foreground">{comp.teamSignal || "Not publicly listed"}</p>
-                    else if (aspect === "Key Features") {
-                      const feats = comp.keyFeatures || []
-                      cellContent = (
-                        <div className="flex flex-wrap gap-2 mt-1">
-                          {feats.map((feat, fidx) => (
-                            <span key={fidx} className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-accent border border-border text-[10px] font-bold text-foreground">
-                              <Check className="h-3 w-3 text-emerald-600 shrink-0 stroke-[3]" />
-                              <span>{feat}</span>
-                            </span>
-                          ))}
-                        </div>
-                      )
-                    }
-                  }
-
-                  return (
-                    <motion.div
-                      key={compIdx}
-                      variants={cardVariants}
-                      whileHover={{ y: -4 }}
-                      className="h-full"
-                    >
-                      <Card
-                        className={`h-full border transition-all relative overflow-hidden paper-shadow paper-shadow-hover ${comp.isSelf ? "border-primary bg-primary/[0.04] dark:bg-primary/[0.02]" : "border-border bg-card"}`}
-                      >
-                        {comp.isSelf && (
-                          <div className="absolute top-0 left-0 right-0 h-1 bg-primary" />
-                        )}
-                        <CardHeader className="p-4 pb-2 border-b border-border/50">
-                          <div className="flex justify-between items-center">
-                            <div className="flex items-center gap-2">
-                              <CardTitle className="text-sm font-extrabold text-foreground font-serif-header">
-                                {comp.name}
-                              </CardTitle>
-                              {comp.isSelf && (
-                                <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 uppercase tracking-wide">
-                                  Target
-                                </span>
-                              )}
-                            </div>
-                            {comp.domain && (
-                              <a
-                                href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[10px] font-mono text-primary hover:underline flex items-center gap-1 font-bold cursor-pointer transition-colors group"
-                                title={`Visit ${comp.name} website (${comp.domain})`}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <span>{comp.domain}</span>
-                                <ExternalLink className="h-2.5 w-2.5 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
-                              </a>
-                            )}
-                          </div>
-                        </CardHeader>
-                        <CardContent className="p-4 text-xs font-medium text-foreground leading-relaxed">
-                          {cellContent}
-                        </CardContent>
-                      </Card>
-                    </motion.div>
                   )
                 })}
-              </motion.div>
+              </div>
             </div>
           ))}
         </div>
@@ -842,15 +840,13 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
 
       {/* VIEW MODE 4: DEDICATED STRATEGY ADVISOR WORKSPACE */}
       {viewMode === "advisor" && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden h-[760px] flex flex-col"
-        >
+        <div className="rounded-lg border border-border bg-card overflow-hidden h-[740px] flex flex-col">
           <AdvisorWorkspace report={report} />
-        </motion.div>
+        </div>
       )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   )
 }

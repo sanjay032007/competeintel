@@ -81,18 +81,21 @@ export default function Navbar() {
     }
   }, [pathname])
 
-  // Escape key closes open menus
+  // Escape key closes open menus; Cmd+K triggers quick audit
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setIsUserMenuOpen(false)
         setIsMobileMenuOpen(false)
         setIsRecentAuditsOpen(false)
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        handleNewAuditClick()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [])
+  }, [pathname])
 
   // Close popovers on click outside
   useEffect(() => {
@@ -137,51 +140,55 @@ export default function Navbar() {
     }
   }
 
-  return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-card/85 dark:bg-card/90 border-b border-border/70 backdrop-blur-xl shadow-sm transition-all duration-300">
-      {/* Subtle top accent highlight line */}
-      <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
+  const isLandingVisitor = !user && recentAudits.length === 0 && pathname === "/"
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
+  return (
+    <header className="fixed top-3 sm:top-4 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none transition-all duration-200">
+      <div className="w-full max-w-7xl xl:max-w-[1400px] mx-auto pointer-events-auto">
+        <div className="flex items-center justify-between h-12 px-3 sm:px-4 rounded-full bg-card/85 backdrop-blur-xl border border-border/80 shadow-xs shadow-black/5 dark:shadow-black/30 transition-all duration-200 gap-3">
           {/* Left: Brand Identity & Breadcrumb */}
-          <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-            <Link href="/" className="flex items-center gap-2.5 group cursor-pointer shrink-0">
-              <div className="p-2 rounded-xl bg-primary text-primary-foreground border border-primary/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] group-hover:scale-105 group-hover:shadow-[0_0_15px_rgba(var(--primary),0.3)] transition-all duration-300 flex items-center justify-center">
-                <Cpu className="h-4 w-4" />
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+            <Link href="/" className="flex items-center gap-2 group cursor-pointer shrink-0 select-none">
+              <div className="h-6.5 w-6.5 rounded-full bg-muted/60 border border-border/80 flex items-center justify-center transition-all duration-200 group-hover:border-foreground/30 group-hover:bg-accent group-hover:scale-105 active:scale-95 shadow-2xs">
+                <Cpu className="h-3.5 w-3.5 text-foreground transition-transform duration-200 group-hover:rotate-6" />
               </div>
-              <span className="font-serif-header font-black text-lg tracking-tight text-foreground group-hover:text-primary transition-colors">
+              <span className="font-serif-header font-semibold text-sm sm:text-base tracking-tight text-foreground transition-opacity duration-150 group-hover:opacity-85">
                 CompeteIntel
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-2xs">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Live</span>
               </span>
             </Link>
 
             {/* Contextual Breadcrumb when viewing an audit */}
             {currentAdvisorReport && (
-              <div className="hidden xl:flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                <span className="text-border">/</span>
-                <Link href="/" className="hover:text-foreground transition-colors">
-                  Dashboard
+              <div className="hidden xl:flex items-center gap-2 text-xs text-muted-foreground animate-content-fade">
+                <span>/</span>
+                <Link href="/" className="hover:text-foreground transition-colors hover:underline underline-offset-2">
+                  Audits
                 </Link>
-                <span className="text-border">/</span>
-                <span className="text-foreground font-black truncate max-w-[140px]">
+                <span>/</span>
+                <span className="text-foreground font-medium truncate max-w-[140px]">
                   {currentAdvisorReport.businessName}
                 </span>
-                <span className="text-border">/</span>
-                <span className="text-primary font-bold">Strategy Advisor</span>
+                <span>/</span>
+                <span className="text-foreground font-medium">Strategy advisor</span>
               </div>
             )}
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-1 text-xs font-bold text-muted-foreground">
-              <Link
-                href="/"
-                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
-                  pathname === "/" ? "text-foreground bg-accent/60 font-black" : "hover:text-foreground hover:bg-accent/40"
-                }`}
-              >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                <span>Dashboard</span>
-              </Link>
+            <nav className="hidden md:flex items-center gap-1 text-xs text-muted-foreground">
+              {!isLandingVisitor && (
+                <Link
+                  href="/"
+                  className={`px-2.5 py-1.5 rounded-md transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                    pathname === "/" ? "text-foreground bg-accent font-medium shadow-2xs" : "hover:text-foreground hover:bg-accent/60"
+                  }`}
+                >
+                  Dashboard
+                </Link>
+              )}
 
               {/* Recent Audits Quick Dropdown */}
               {recentAudits.length > 0 && (
@@ -189,23 +196,22 @@ export default function Navbar() {
                   <button
                     type="button"
                     onClick={() => setIsRecentAuditsOpen(!isRecentAuditsOpen)}
-                    className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer ${
-                      isRecentAuditsOpen ? "text-foreground bg-accent/60" : "hover:text-foreground hover:bg-accent/40"
+                    className={`group px-2.5 py-1.5 rounded-md transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center gap-1.5 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                      isRecentAuditsOpen ? "text-foreground bg-accent font-medium shadow-2xs" : "hover:text-foreground hover:bg-accent/60"
                     }`}
                   >
-                    <BarChart3 className="h-3.5 w-3.5" />
                     <span>Audits</span>
-                    <span className="text-[9px] font-mono font-bold bg-accent border border-border px-1 rounded">
+                    <span className="text-[10px] text-muted-foreground border border-border px-1 py-0.2 rounded transition-colors group-hover:border-foreground/20">
                       {recentAudits.length}
                     </span>
-                    <ChevronDown className={`h-2.5 w-2.5 transition-transform duration-200 ${isRecentAuditsOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown className={`h-3 w-3 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRecentAuditsOpen ? "rotate-180" : ""}`} />
                   </button>
 
                   {isRecentAuditsOpen && (
-                    <div className="absolute left-0 mt-2 w-72 rounded-xl border border-border bg-card shadow-2xl p-2 space-y-1 animate-fade-in paper-shadow folded-corner z-50">
-                      <div className="px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground border-b border-border/80 flex items-center justify-between">
-                        <span>Recent Audit Dossiers</span>
-                        <Link href="/#audits" onClick={() => setIsRecentAuditsOpen(false)} className="text-primary hover:underline">
+                    <div className="absolute left-0 mt-1.5 w-64 rounded-lg border border-border bg-card p-1.5 space-y-0.5 z-50 shadow-md animate-dropdown">
+                      <div className="px-2 py-1 text-xs text-muted-foreground border-b border-border flex items-center justify-between">
+                        <span>Recent audits</span>
+                        <Link href="/#audits" onClick={() => setIsRecentAuditsOpen(false)} className="hover:text-foreground hover:underline underline-offset-2 transition-colors">
                           View all
                         </Link>
                       </div>
@@ -217,17 +223,17 @@ export default function Navbar() {
                             setIsRecentAuditsOpen(false)
                             router.push(`/?report=${rep.id}`)
                           }}
-                          className="flex items-center justify-between p-2 rounded-lg hover:bg-accent cursor-pointer transition-colors text-left group"
+                          className="group flex items-center justify-between p-2 rounded-md hover:bg-accent cursor-pointer transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] text-left"
                         >
                           <div className="min-w-0 flex-1">
-                            <span className="font-bold text-xs text-foreground block truncate group-hover:text-primary transition-colors">
+                            <span className="text-xs text-foreground block truncate group-hover:text-primary transition-colors">
                               {rep.businessName}
                             </span>
                             <span className="text-[10px] text-muted-foreground block truncate font-mono">
                               {rep.website || "No website"}
                             </span>
                           </div>
-                          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-x-0.5 shrink-0" />
+                          <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" />
                         </div>
                       ))}
                     </div>
@@ -238,17 +244,21 @@ export default function Navbar() {
           </div>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Quick Action: New Audit Button */}
-            <button
-              type="button"
-              onClick={handleNewAuditClick}
-              className="inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-black text-xs uppercase tracking-wider shadow-sm border border-primary/25 cursor-pointer active:scale-[0.98] transition-all"
-            >
-              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-              <span className="hidden xs:inline">New Audit</span>
-              <span className="xs:hidden">Audit</span>
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Quick Action: New Audit Button (hidden for first-time landing visitors) */}
+            {!isLandingVisitor && (
+              <button
+                type="button"
+                onClick={handleNewAuditClick}
+                className="group hidden sm:inline-flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium cursor-pointer transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] shadow-2xs hover:shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <Plus className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
+                <span>New audit</span>
+                <kbd className="hidden lg:inline-flex items-center h-4 px-1 rounded text-[9px] font-mono font-normal bg-primary-foreground/15 text-primary-foreground">
+                  ⌘K
+                </kbd>
+              </button>
+            )}
 
             {/* User Session Area */}
             {!isLoading && (
@@ -259,48 +269,37 @@ export default function Navbar() {
                     type="button"
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                     aria-expanded={isUserMenuOpen}
-                    className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-lg border border-border bg-card hover:bg-accent/70 transition-all cursor-pointer shadow-sm group"
+                    className="group flex items-center gap-2 h-8 px-2 rounded-md border border-border bg-card hover:bg-accent/80 hover:border-foreground/20 transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
-                    <div className="h-7 w-7 rounded-md bg-primary/15 border border-primary/25 text-primary font-serif-header font-black flex items-center justify-center text-xs shadow-inner">
+                    <div className="h-5 w-5 rounded bg-muted text-foreground flex items-center justify-center text-xs font-medium transition-transform duration-150 group-hover:scale-105">
                       {user.name[0]?.toUpperCase() || "U"}
                     </div>
                     <div className="hidden sm:block text-left">
-                      <span className="font-black text-foreground block text-[11px] leading-tight truncate max-w-[90px]">
+                      <span className="text-xs text-foreground block leading-tight truncate max-w-[90px]">
                         {user.name}
                       </span>
                     </div>
-                    <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground transition-transform duration-200 ${isUserMenuOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown className={`h-3 w-3 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${isUserMenuOpen ? "rotate-180" : ""}`} />
                   </button>
 
                   {/* Popover Dropdown Card */}
                   {isUserMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-64 rounded-xl border border-border bg-card shadow-2xl p-3 space-y-3 animate-fade-in paper-shadow folded-corner z-50">
+                    <div className="absolute right-0 mt-1.5 w-60 rounded-lg border border-border bg-card p-2 space-y-1.5 z-50 shadow-md animate-dropdown">
                       {/* User details header */}
-                      <div className="pb-2.5 border-b border-border/80">
-                        <div className="flex items-center gap-2.5">
-                          <div className="h-9 w-9 rounded-lg bg-primary/10 border border-primary/20 text-primary font-serif-header font-black flex items-center justify-center text-sm">
-                            {user.name[0]?.toUpperCase() || "U"}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="font-black text-xs text-foreground truncate">{user.name}</p>
-                            <p className="text-[10px] text-muted-foreground truncate font-mono">{user.email}</p>
-                          </div>
-                        </div>
-                        <div className="mt-2.5 flex items-center gap-1.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                          <ShieldCheck className="h-3 w-3 shrink-0" />
-                          <span>Session Active</span>
-                        </div>
+                      <div className="pb-2 border-b border-border">
+                        <p className="text-xs font-medium text-foreground truncate">{user.name}</p>
+                        <p className="text-[10px] text-muted-foreground truncate font-mono">{user.email}</p>
                       </div>
 
                       {/* Menu links */}
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         <Link
                           href="/"
                           onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-bold text-foreground hover:bg-accent transition-colors"
+                          className="group flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-foreground hover:bg-accent transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]"
                         >
-                          <LayoutDashboard className="h-3.5 w-3.5 text-primary" />
-                          <span>Dashboard Audits</span>
+                          <LayoutDashboard className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-foreground" />
+                          <span>Dashboard</span>
                         </Link>
                         <button
                           type="button"
@@ -308,25 +307,25 @@ export default function Navbar() {
                             setIsUserMenuOpen(false)
                             handleNewAuditClick()
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-bold text-foreground hover:bg-accent transition-colors text-left cursor-pointer"
+                          className="group w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-foreground hover:bg-accent transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] text-left cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5 text-primary" />
-                          <span>Launch New Audit</span>
+                          <Plus className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90 group-hover:text-foreground" />
+                          <span>New audit</span>
                         </button>
                       </div>
 
                       {/* Logout button */}
-                      <div className="pt-2 border-t border-border/80">
+                      <div className="pt-1.5 border-t border-border">
                         <button
                           type="button"
                           onClick={() => {
                             setIsUserMenuOpen(false)
                             logout()
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-black text-destructive hover:bg-destructive/10 transition-colors text-left cursor-pointer"
+                          className="group w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-destructive hover:bg-destructive/10 transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] text-left cursor-pointer"
                         >
-                          <LogOut className="h-3.5 w-3.5" />
-                          <span>Sign Out</span>
+                          <LogOut className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" />
+                          <span>Sign out</span>
                         </button>
                       </div>
                     </div>
@@ -336,10 +335,11 @@ export default function Navbar() {
                 /* Unauthenticated Sign In CTA */
                 <Link
                   href="/login"
-                  className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border bg-card hover:bg-accent text-foreground text-xs font-bold transition-all shadow-sm cursor-pointer"
+                  prefetch={false}
+                  className="group flex items-center gap-1.5 h-8 px-3.5 rounded-full border border-border bg-card hover:bg-accent/80 hover:border-foreground/20 text-foreground text-xs font-medium transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shadow-2xs"
                 >
-                  <LogIn className="h-3.5 w-3.5 text-primary" />
-                  <span>Sign In</span>
+                  <LogIn className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  <span>Sign in</span>
                 </Link>
               )
             )}
@@ -348,14 +348,14 @@ export default function Navbar() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg border border-border bg-card hover:bg-accent text-muted-foreground hover:text-foreground transition-all shadow-sm cursor-pointer active:scale-95"
+              className="group h-8 w-8 rounded-full border border-border bg-card hover:bg-accent/80 hover:border-foreground/20 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shadow-2xs"
               aria-label="Toggle theme"
-              title={darkMode ? "Switch to Light Theme" : "Switch to Dark Theme"}
+              title={darkMode ? "Switch to light theme" : "Switch to dark theme"}
             >
               {darkMode ? (
-                <Sun className="h-4 w-4 text-amber-500" />
+                <Sun className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-45 group-hover:scale-110" />
               ) : (
-                <Moon className="h-4 w-4 text-primary" />
+                <Moon className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-12 group-hover:scale-110" />
               )}
             </button>
 
@@ -363,80 +363,85 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="md:hidden p-2 rounded-lg border border-border bg-card hover:bg-accent text-muted-foreground hover:text-foreground transition-all shadow-sm cursor-pointer"
+              className="md:hidden relative h-8 w-8 rounded-full border border-border bg-card hover:bg-accent/80 hover:border-foreground/20 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shadow-2xs"
               aria-label="Toggle navigation menu"
+              aria-expanded={isMobileMenuOpen}
             >
-              {isMobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              <div className="w-3.5 h-3 flex flex-col justify-between items-center pointer-events-none">
+                <span className={`block h-[1.5px] w-full bg-current rounded-full transition-transform duration-200 origin-center ${isMobileMenuOpen ? "rotate-45 translate-y-[5px]" : ""}`} />
+                <span className={`block h-[1.5px] w-full bg-current rounded-full transition-opacity duration-150 ${isMobileMenuOpen ? "opacity-0" : "opacity-100"}`} />
+                <span className={`block h-[1.5px] w-full bg-current rounded-full transition-transform duration-200 origin-center ${isMobileMenuOpen ? "-rotate-45 -translate-y-[5px]" : ""}`} />
+              </div>
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Mobile Drawer Navigation */}
-      {isMobileMenuOpen && (
-        <div className="md:hidden border-t border-border bg-card/95 backdrop-blur-xl px-4 py-4 space-y-3 animate-fade-in shadow-xl">
-          <nav className="space-y-1">
-            <Link
-              href="/"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold text-foreground hover:bg-accent transition-colors"
-            >
-              <LayoutDashboard className="h-4 w-4 text-primary" />
-              <span>Dashboard</span>
-            </Link>
-            <Link
-              href="/#audits"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold text-foreground hover:bg-accent transition-colors"
-            >
-              <BarChart3 className="h-4 w-4 text-primary" />
-              <span>Audit Dossiers</span>
-            </Link>
-          </nav>
-
-          <div className="pt-2 border-t border-border/80 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={handleNewAuditClick}
-              className="w-full flex items-center justify-center gap-2 h-10 rounded-lg bg-primary text-primary-foreground font-black text-xs uppercase tracking-wider shadow-sm cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Launch Competitor Audit</span>
-            </button>
-
-            {user ? (
-              <div className="pt-2 flex items-center justify-between">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="h-7 w-7 rounded-md bg-primary/20 text-primary font-serif-header font-black flex items-center justify-center text-xs">
-                    {user.name[0]?.toUpperCase() || "U"}
-                  </div>
-                  <span className="text-xs font-bold text-foreground truncate">{user.name}</span>
-                </div>
+        {/* Mobile Drawer Navigation Card */}
+        {isMobileMenuOpen && (
+          <div className="md:hidden mt-2 rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl p-4 shadow-xl space-y-3 animate-dropdown pointer-events-auto">
+            {!isLandingVisitor && (
+              <nav className="space-y-1">
+                <Link
+                  href="/"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-accent transition-all duration-[120ms] active:scale-[0.98]"
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>Dashboard</span>
+                </Link>
+                <Link
+                  href="/#audits"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-accent transition-all duration-[120ms] active:scale-[0.98]"
+                >
+                  <BarChart3 className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>Audits</span>
+                </Link>
+              </nav>
+            )}
+            <div className="pt-2 border-t border-border flex flex-col gap-2">
+              {!isLandingVisitor && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false)
-                    logout()
-                  }}
-                  className="flex items-center gap-1.5 text-xs font-bold text-destructive hover:bg-destructive/10 px-2 py-1 rounded transition-colors"
+                  onClick={handleNewAuditClick}
+                  className="group w-full flex items-center justify-center gap-2 h-9 rounded-full bg-primary text-primary-foreground text-xs font-medium cursor-pointer transition-all duration-[120ms] active:scale-[0.98] shadow-xs"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>Sign Out</span>
+                  <Plus className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-90" />
+                  <span>New audit</span>
                 </button>
-              </div>
-            ) : (
-              <Link
-                href="/login"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 h-10 rounded-lg border border-border bg-card text-foreground font-bold text-xs uppercase tracking-wider"
-              >
-                <LogIn className="h-4 w-4 text-primary" />
-                <span>Sign In to Account</span>
-              </Link>
-            )}
+              )}
+
+              {user ? (
+                <div className="pt-1 flex items-center justify-between">
+                  <span className="text-xs text-foreground truncate">{user.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false)
+                      logout()
+                    }}
+                    className="flex items-center gap-1.5 text-xs text-destructive px-2 py-1 rounded transition-colors active:scale-[0.98]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  prefetch={false}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="group w-full flex items-center justify-center gap-2 h-9 rounded-full border border-border bg-card text-foreground text-xs font-medium transition-all duration-[120ms] active:scale-[0.98] shadow-2xs"
+                >
+                  <LogIn className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  <span>Sign in</span>
+                </Link>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </header>
   )
 }
+

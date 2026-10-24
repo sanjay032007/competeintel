@@ -1,13 +1,25 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import dynamic from "next/dynamic"
 import { motion, AnimatePresence } from "framer-motion"
+
+const DynamicRadarScanner3D = dynamic(
+  () => import("./radar-scanner-3d").then((mod) => mod.RadarScanner3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-36 h-36 mx-auto flex items-center justify-center rounded-full bg-muted/40 border border-border" />
+    )
+  }
+)
 import { Search, Loader2, Check, X, ShieldAlert, Cpu, Database, Layers, ArrowRight, Play, Terminal, CircleCheck, Globe, Copy, CheckCheck, Folder, FileCode, CheckCircle2, LocateFixed, AlertCircle, ExternalLink, Compass, Tag, Zap, Target, Radio, Crosshair, Gauge, Flame, TrendingDown, Navigation, ChevronRight, Info, Lightbulb, RotateCcw, Plus, Sparkles, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CompetitorItem, CompanyData, AuditReport, SchemaType, LocalFields, isCompetitorThinData } from "@/lib/mockData"
 import { geocodeAddress } from "@/lib/geocoding"
 import { useAuth } from "@/lib/authContext"
+import { MOTION } from "@/lib/motion"
 
 interface AnalysisWizardProps {
   isOpen: boolean
@@ -53,6 +65,17 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
   const [manualDescription, setManualDescription] = useState("")
   const [resolutionError, setResolutionError] = useState<string | null>(null)
   const [guestGateError, setGuestGateError] = useState<string | null>(null)
+
+  // Load prefill business name if set by hero input
+  useEffect(() => {
+    if (isOpen && typeof window !== "undefined") {
+      const prefill = sessionStorage.getItem("competeintel:prefill-business")
+      if (prefill) {
+        setBusinessName(prefill)
+        sessionStorage.removeItem("competeintel:prefill-business")
+      }
+    }
+  }, [isOpen])
 
   // Step 2 Grounding states
   const [isGrounding, setIsGrounding] = useState(false)
@@ -723,149 +746,146 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-fade-in transition-all">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-3 sm:p-4 animate-fade-in transition-all">
       <motion.div 
-        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        initial={{ opacity: 0, scale: 0.98, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 10 }}
-        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-2xl overflow-hidden bg-card border border-border paper-shadow relative flex flex-col max-h-[88vh] rounded-xl"
+        exit={{ opacity: 0, scale: 0.98, y: 8 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-xl p-1 sm:p-1.5 rounded-2xl sm:rounded-3xl border border-border/80 bg-muted/20 shadow-2xl"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border bg-accent/30 backdrop-blur-sm z-10">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded bg-primary text-primary-foreground border border-primary/10 flex items-center justify-center shadow-sm">
-              <Cpu className="h-5 w-5" />
-            </div>
+        <div className="rounded-[calc(1rem-2px)] sm:rounded-[calc(1.5rem-4px)] bg-card border border-border/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex flex-col max-h-[85vh] overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-muted/10">
             <div>
-              <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-1.5 leading-none font-serif-header">
-                Competitor Audit Wizard
+              <h2 className="text-base font-semibold text-foreground tracking-tight">
+                New audit
               </h2>
-              <p className="text-[9px] text-muted-foreground mt-1.5 font-bold uppercase tracking-wider">Search Grounding & Scraping Pipeline</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Competitor discovery and positioning extraction</p>
             </div>
+            {!isScraping && !isGrounding && (
+              <button
+                onClick={onClose}
+                className="group p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-120 active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                aria-label="Close wizard"
+              >
+                <X className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
+              </button>
+            )}
           </div>
-          {!isScraping && !isGrounding && (
-            <button
-              onClick={onClose}
-              className="p-2 rounded border border-border hover:bg-accent text-muted-foreground hover:text-foreground transition-all shadow-sm bg-card cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
 
-        {/* Wizard Steps indicator */}
-        <div className="flex border-b border-border text-[9px] font-bold bg-accent/20 uppercase tracking-widest relative z-10">
-          <div className={`flex-1 py-4 text-center border-b-2 transition-all ${step === 1 ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>
-            1. Profile Details
+          {/* Wizard Steps indicator */}
+          <div className="flex border-b border-border text-xs bg-muted/20 px-3 py-1.5 gap-2">
+            {[
+              { num: 1, label: "1. Profile" },
+              { num: 2, label: "2. Competitors" },
+              { num: 3, label: "3. Extraction" }
+            ].map((s) => (
+              <div
+                key={s.num}
+                className={`flex-1 py-1.5 text-center rounded-md text-xs font-medium transition-all duration-150 ${
+                  step === s.num
+                    ? "bg-card text-foreground font-semibold shadow-2xs border border-border/60"
+                    : "text-muted-foreground"
+                }`}
+              >
+                {s.label}
+              </div>
+            ))}
           </div>
-          <div className={`flex-1 py-4 text-center border-b-2 transition-all ${step === 2 ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>
-            2. Grounding Search
-          </div>
-          <div className={`flex-1 py-4 text-center border-b-2 transition-all ${step === 3 ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>
-            3. Scraping Extraction
-          </div>
-        </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-6 relative z-10">
+        <div className="flex-1 overflow-y-auto p-5 relative">
           <AnimatePresence mode="wait">
             {/* STEP 1: INPUT FORM */}
             {step === 1 && (
               <motion.div 
                 key="step-1"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-5"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
+                className="space-y-4"
               >
                 {guestGateError && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 space-y-2.5"
-                  >
-                    <div className="flex items-center gap-2 font-bold text-xs text-amber-600 dark:text-amber-400">
+                  <div className="p-3.5 rounded-lg border border-border bg-card text-xs space-y-2">
+                    <div className="flex items-center gap-2 font-medium text-foreground">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       <span>{guestGateError}</span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground font-medium leading-relaxed">
-                      Create a free account in seconds to run unlimited competitor audits, save your analysis history, and chat with the AI Advisor.
+                    <p className="text-muted-foreground leading-relaxed">
+                      Create an account to run unlimited competitor audits and use the strategy advisor.
                     </p>
                     <div className="pt-1">
                       <Button
                         type="button"
+                        size="sm"
                         onClick={() => {
                           onClose()
                           onRequireAuth?.()
                         }}
-                        className="h-8 px-4 text-[10px] font-black uppercase tracking-wider bg-primary text-primary-foreground gap-1.5 cursor-pointer paper-button"
                       >
-                        <User className="h-3.5 w-3.5" />
-                        <span>Sign Up for Free</span>
+                        Sign up
                       </Button>
                     </div>
-                  </motion.div>
+                  </div>
                 )}
 
                 {!user && !guestGateError && (
-                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-primary/10 border border-primary/20 text-xs text-muted-foreground font-medium">
-                    <span className="flex items-center gap-1.5 font-bold text-primary">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      1 Free Guest Audit
-                    </span>
-                    <span className="text-[11px] font-semibold text-foreground/80">No account required for your first audit</span>
+                  <div className="flex items-center justify-between p-3 rounded-md border border-border bg-muted/30 text-xs">
+                    <span className="text-foreground font-medium">1 free guest audit</span>
+                    <span className="text-muted-foreground">No signup required for your first audit</span>
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-                    Business Name <span className="text-primary">*</span>
+                <div className="space-y-1">
+                  <label className="text-xs text-muted-foreground block">
+                    Business name <span className="text-primary">*</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Joe's Pizza or Helix Medical"
+                    placeholder="e.g. Acme Analytics or Helix Medical"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    className="w-full h-11 px-4 rounded border border-border bg-background text-foreground text-sm focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all outline-none font-semibold"
+                    className="w-full h-8.5 px-3 rounded-md border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring focus:border-foreground/30 transition-all duration-120"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">
-                      Have a website? <span className="text-muted-foreground font-normal">(optional)</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground block">
+                      Website <span className="text-muted-foreground font-normal">(optional)</span>
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. helixmedical.com"
+                      placeholder="e.g. acmeanalytics.io"
                       value={website}
                       onChange={(e) => setWebsite(e.target.value)}
-                      className="w-full h-11 px-4 rounded border border-border bg-background text-foreground text-sm focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all outline-none font-semibold"
+                      className="w-full h-8.5 px-3 rounded-md border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring focus:border-foreground/30 transition-all duration-120"
                     />
                   </div>
 
-                  <div className="space-y-1.5 relative">
-                    <div className="flex justify-between items-end">
-                      <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">
-                        Location / Service Area
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center">
+                      <label className="text-xs text-muted-foreground block">
+                        Location or service area
                       </label>
                       <button 
                         type="button"
                         onClick={handleAutoLocate}
                         disabled={isLocating}
-                        className="text-[9px] font-bold text-primary flex items-center gap-1 hover:underline disabled:opacity-50 transition-all cursor-pointer"
+                        className="group text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer disabled:opacity-50 active:scale-[0.98] transition-all duration-120"
                       >
-                        {isLocating ? <Loader2 className="h-3 w-3 animate-spin" /> : <LocateFixed className="h-3 w-3" />}
-                        {isLocating ? "Locating..." : "Auto-Locate"}
+                        {isLocating ? <Loader2 className="h-3 w-3 animate-spin" /> : <LocateFixed className="h-3 w-3 transition-transform duration-150 group-hover:scale-110" />}
+                        <span>Auto-locate</span>
                       </button>
                     </div>
                     <input
                       type="text"
-                      placeholder="e.g. Austin, TX"
+                      placeholder="e.g. Austin, TX or Global"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      className="w-full h-11 px-4 rounded border border-border bg-background text-foreground text-sm focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all outline-none font-semibold"
+                      className="w-full h-8.5 px-3 rounded-md border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring focus:border-foreground/30 transition-all duration-120"
                     />
                   </div>
                 </div>
@@ -900,281 +920,138 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
             {step === 2 && (
               <motion.div 
                 key="step-2"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
                 className="space-y-6"
               >
                 {isGrounding ? (
-                  <div className="py-4 space-y-6 text-center">
-                    {/* High-Tech Animated Radar Screen */}
-                    <div className="space-y-2">
-                      <div className="relative w-44 h-44 mx-auto flex items-center justify-center rounded-full bg-zinc-950 border border-emerald-500/30 overflow-hidden shadow-[0_0_25px_rgba(16,185,129,0.2)]">
-                        {/* Radar concentric grid lines */}
-                        <div className="absolute inset-2 rounded-full border border-emerald-500/20" />
-                        <div className="absolute inset-8 rounded-full border border-emerald-500/20" />
-                        <div className="absolute inset-16 rounded-full border border-emerald-500/20" />
-                        <div className="absolute w-full h-px bg-emerald-500/20" />
-                        <div className="absolute h-full w-px bg-emerald-500/20" />
+                  <div className="py-6 space-y-5 text-center">
+                    {/* 3D Holographic Radar Scanner */}
+                    <DynamicRadarScanner3D />
 
-                        {/* Rotating Radar Sweep Beam */}
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{ repeat: Infinity, duration: isBoosted ? 1.2 : 3.2, ease: "linear" }}
-                          className="absolute inset-0 origin-center"
-                        >
-                          <div className="w-1/2 h-1/2 bg-gradient-to-br from-emerald-500/40 via-emerald-500/10 to-transparent [clip-path:polygon(100%_100%,_0_100%,_100%_0)]" />
-                        </motion.div>
-
-                        {/* Center Target Indicator */}
-                        <div className="absolute w-3 h-3 rounded-full bg-primary animate-ping" />
-                        <div className="absolute w-2 h-2 rounded-full bg-primary" />
-
-                        {/* Interactive Clickable Radar Blips */}
-                        <button
-                          type="button"
-                          onClick={() => setClickedBlip("SIGNAL-01: Local Pharmacy (0.8km away)")}
-                          className="absolute top-10 left-12 w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse hover:scale-150 transition-all cursor-pointer shadow-[0_0_10px_#34d399] z-20"
-                          title="Click to lock signal"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setClickedBlip("SIGNAL-02: Regional Hub (2.4km away)")}
-                          className="absolute bottom-10 right-12 w-3.5 h-3.5 rounded-full bg-amber-400 animate-pulse hover:scale-150 transition-all cursor-pointer shadow-[0_0_10px_#fbbf24] z-20"
-                          title="Click to lock signal"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setClickedBlip("SIGNAL-03: Direct Competitor (1.5km away)")}
-                          className="absolute top-12 right-10 w-3.5 h-3.5 rounded-full bg-indigo-400 animate-pulse hover:scale-150 transition-all cursor-pointer shadow-[0_0_10px_#818cf8] z-20"
-                          title="Click to lock signal"
-                        />
-                      </div>
-
-                      {/* Active Radar Blip Feedback Banner */}
-                      {clickedBlip ? (
-                        <motion.div 
-                          initial={{ opacity: 0, scale: 0.95 }} 
-                          animate={{ opacity: 1, scale: 1 }}
-                          className="text-[10px] font-mono font-bold text-emerald-400 bg-zinc-900 border border-emerald-500/40 px-3 py-1 rounded-full mx-auto w-fit shadow-sm flex items-center gap-1.5"
-                        >
-                          <Radio className="h-3 w-3 text-emerald-400 animate-pulse" />
-                          <span>{clickedBlip}</span>
-                        </motion.div>
-                      ) : (
-                        <p className="text-[9px] text-muted-foreground font-mono flex items-center justify-center gap-1.5">
-                          <Info className="h-3 w-3 text-primary shrink-0" />
-                          <span>Radar: Tap any pulsing blip above to scan target signal</span>
-                        </p>
-                      )}
-                    </div>
-                    <div className="space-y-2 max-w-md mx-auto">
-                      <h3 className="text-base font-bold text-foreground font-serif-header">Mapping Competitor Footprint...</h3>
-                      <div className="space-y-2 text-left bg-accent/30 p-4 rounded-lg border border-border font-mono text-xs">
+                    <div className="space-y-2 max-w-sm mx-auto">
+                      <h3 className="text-sm font-semibold text-foreground">Searching for competitors...</h3>
+                      <div className="space-y-1.5 text-left bg-muted/30 p-3 rounded-md border border-border text-xs">
                         {groundingQueries.map((q, idx) => (
                           <div key={idx} className="flex items-center gap-2">
-                            {q.status === "pending" && <div className="h-2 w-2 rounded-full bg-muted-foreground/30" />}
+                            {q.status === "pending" && <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/30" />}
                             {q.status === "active" && <Loader2 className="h-3 w-3 text-primary animate-spin" />}
-                            {q.status === "done" && <Check className="h-3.5 w-3.5 text-green-500 font-bold" />}
-                            {q.status === "error" && <X className="h-3.5 w-3.5 text-red-500 font-bold" />}
-                            <span className={q.status === "active" ? "text-primary font-bold" : "text-muted-foreground"}>{q.text}</span>
+                            {q.status === "done" && <Check className="h-3.5 w-3.5 text-muted-foreground" />}
+                            {q.status === "error" && <X className="h-3.5 w-3.5 text-destructive" />}
+                            <span className={q.status === "active" ? "text-foreground font-medium" : "text-muted-foreground"}>{q.text}</span>
                           </div>
                         ))}
                       </div>
                     </div>
-
-                    {/* Interactive Intel Hub Widget while waiting */}
-                    <div className="p-4 rounded-xl border border-primary/20 bg-card shadow-sm space-y-3 text-left max-w-md mx-auto">
-                      <div className="flex items-center justify-between border-b border-border pb-2">
-                        <div className="flex items-center gap-2">
-                          <Compass className="h-4 w-4 text-amber-500" />
-                          <span className="text-xs font-black text-foreground uppercase tracking-wider font-serif-header">Interactive Intel Hub</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsBoosted(!isBoosted)}
-                          className={`text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded border transition-all cursor-pointer flex items-center gap-1.5 ${isBoosted ? "bg-emerald-500 text-white border-emerald-600 shadow-sm" : "bg-accent border-border text-muted-foreground hover:text-foreground"}`}
-                        >
-                          <Gauge className={`h-3 w-3 ${isBoosted ? "text-white animate-pulse" : "text-amber-500"}`} />
-                          <span>{isBoosted ? "Engine Turbo 2X" : "Accelerate Engine"}</span>
-                        </button>
-                      </div>
-
-                      {/* Interactive Tip Carousel */}
-                      <div className="bg-accent/40 p-3 rounded-lg border border-border space-y-1.5 relative overflow-hidden">
-                        <div className="flex justify-between items-center">
-                          <div className="flex items-center gap-2">
-                            {(() => {
-                              const TipIcon = intelTips[currentTipIndex].icon
-                              return (
-                                <div className="h-5 w-5 rounded bg-primary/10 border border-primary/25 flex items-center justify-center text-primary shadow-xs">
-                                  <TipIcon className="h-3 w-3" />
-                                </div>
-                              )
-                            })()}
-                            <span className="text-[9.5px] font-black text-primary uppercase tracking-widest">{intelTips[currentTipIndex].title}</span>
-                            <span className="text-[7.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-accent border border-border text-muted-foreground">{intelTips[currentTipIndex].tag}</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setCurrentTipIndex((prev) => (prev + 1) % intelTips.length)}
-                            className="text-[9px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer group"
-                          >
-                            <span>Next Tip</span>
-                            <ChevronRight className="h-3 w-3 text-primary group-hover:translate-x-0.5 transition-transform" />
-                          </button>
-                        </div>
-                        <p className="text-xs text-foreground font-medium leading-relaxed">
-                          &quot;{intelTips[currentTipIndex].text}&quot;
-                        </p>
-                      </div>
-
-                      {/* Interactive Mini Poll */}
-                      <div className="space-y-1.5 pt-1">
-                        <span className="text-[9.5px] font-black text-muted-foreground uppercase tracking-wider block">Quick Poll: What is your primary audit goal?</span>
-                        <div className="grid grid-cols-3 gap-2">
-                          {pollOptions.map((opt, oidx) => {
-                            const OptIcon = opt.icon
-                            return (
-                              <button
-                                key={oidx}
-                                type="button"
-                                onClick={() => setPollSelected(oidx)}
-                                className={`p-2 rounded border text-[9.5px] font-bold transition-all text-left flex flex-col justify-between cursor-pointer group ${pollSelected === oidx ? "border-primary bg-primary/10 text-primary shadow-sm" : "border-border bg-accent/20 text-muted-foreground hover:text-foreground"}`}
-                              >
-                                <div className="flex items-center justify-between w-full mb-1">
-                                  <span className="text-[7px] font-mono font-extrabold uppercase px-1 py-0.5 rounded bg-card border border-border text-muted-foreground group-hover:text-primary">{opt.tag}</span>
-                                  <OptIcon className="h-3 w-3 text-primary opacity-70 group-hover:opacity-100" />
-                                </div>
-                                <span className="leading-tight">{opt.label}</span>
-                                {pollSelected !== null && (
-                                  <span className="text-[8px] font-black text-primary mt-1">{opt.percentage}% selected</span>
-                                )}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {/* Fallback Notice & Retry State */}
+                  <div className="space-y-3">
+                    {/* Fallback Notice */}
                     {discoveryFallbackNotice && (
-                      <div className="flex items-center justify-between p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs">
-                        <div className="flex items-center gap-2">
-                          <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
-                          <span className="font-medium">{discoveryFallbackNotice}</span>
+                      <div className="flex items-center justify-between p-3 rounded-md border border-border bg-muted/30 text-xs">
+                        <div className="flex items-center gap-2 text-muted-foreground">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span>{discoveryFallbackNotice}</span>
                         </div>
                         <Button
                           variant="outline"
                           size="sm"
+                          isLoading={isGrounding}
                           onClick={runGroundingDiscovery}
-                          className="h-7 px-2.5 text-[11px] font-bold border-amber-500/40 hover:bg-amber-500/20 text-foreground cursor-pointer shrink-0 ml-2"
+                          className="h-7 text-xs"
                         >
-                          <RotateCcw className="h-3 w-3 mr-1" />
-                          Retry Live Search
+                          Retry
                         </Button>
                       </div>
                     )}
 
-                    <div className="flex justify-between items-center bg-accent/40 p-3 rounded-lg border border-border">
+                    <div className="flex justify-between items-center pb-2 border-b border-border">
                       <div>
-                        <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Matched Market Niche</span>
-                        <h4 className="text-sm font-bold text-foreground">{discoveredCompetitors.length} Competitors Found</h4>
+                        <h4 className="text-sm font-semibold text-foreground">{discoveredCompetitors.length} competitors found</h4>
+                        <p className="text-xs text-muted-foreground">Select competitors to include in the comparative matrix</p>
                       </div>
-                      <span className="text-xs font-bold px-2.5 py-1 rounded bg-primary/10 border border-primary/20 text-primary uppercase">
-                        {businessScale} scale
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowManualCompInput(!showManualCompInput)}
+                        className="group text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer active:scale-[0.98] transition-all duration-120"
+                      >
+                        <Plus className="h-3 w-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
+                        <span>Add manually</span>
+                      </button>
                     </div>
 
-                    {/* Empty State when 0 competitors returned */}
+                    {/* Empty State */}
                     {discoveredCompetitors.length === 0 ? (
-                      <div className="p-5 text-center rounded-lg border border-border bg-card space-y-3">
-                        <div className="mx-auto w-9 h-9 rounded-full bg-accent/80 flex items-center justify-center text-muted-foreground">
-                          <Search className="h-4 w-4" />
-                        </div>
-                        <div className="space-y-1">
-                          <h4 className="text-sm font-bold text-foreground">No Direct Competitors Identified</h4>
-                          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                            Search index did not return matching competitors for this specific niche. Add your direct peers manually below or retry search:
-                          </p>
-                        </div>
-                        <div className="flex items-center justify-center gap-2 pt-1">
+                      <div className="p-6 text-center rounded-md border border-border bg-card space-y-2">
+                        <div className="text-sm font-semibold text-foreground">No competitors identified</div>
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                          Search index returned no matching direct competitors. Add them manually or retry:
+                        </p>
+                        <div className="flex items-center justify-center gap-2 pt-2">
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={runGroundingDiscovery}
-                            className="h-8 text-xs font-bold gap-1.5"
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Retry Grounding
+                            Retry
                           </Button>
                           <Button
                             size="sm"
                             onClick={() => setShowManualCompInput(true)}
-                            className="h-8 text-xs font-bold gap-1.5"
                           >
-                            <Plus className="h-3.5 w-3.5" />
-                            Add Competitor
+                            Add competitor
                           </Button>
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Select Competitors to Scrape & Analyze:</label>
-                          <button
-                            type="button"
-                            onClick={() => setShowManualCompInput(!showManualCompInput)}
-                            className="text-[10px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                      <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+                        {discoveredCompetitors.map((comp, idx) => (
+                          <div
+                            key={idx}
+                            onClick={() => toggleCompetitor(idx)}
+                            className={`p-3 rounded-md border text-left cursor-pointer transition-all duration-120 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] flex items-start justify-between gap-3 ${
+                              comp.selected ? "bg-card border-border hover:border-foreground/30 shadow-2xs" : "bg-muted/10 border-border/50 opacity-60 hover:opacity-80"
+                            }`}
                           >
-                            <Plus className="h-3 w-3" />
-                            <span>Add Competitor Manually</span>
-                          </button>
-                        </div>
-                        <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
-                          {discoveredCompetitors.map((comp, idx) => (
-                            <div
-                              key={idx}
-                              onClick={() => toggleCompetitor(idx)}
-                              className={`p-3.5 rounded-lg border text-left cursor-pointer transition-all flex items-start justify-between gap-3 ${comp.selected ? "bg-card border-primary/40 shadow-sm" : "bg-accent/20 border-border opacity-60"}`}
-                            >
-                              <div className="space-y-0.5">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-bold text-sm text-foreground">{comp.name}</span>
-                                  <a
-                                    href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="text-[10px] text-primary hover:underline font-mono font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                                    title={`Visit ${comp.name} website (${comp.domain})`}
-                                  >
-                                    <span>({comp.domain})</span>
-                                    <ExternalLink className="h-2.5 w-2.5 opacity-80" />
-                                  </a>
-                                </div>
-                                {comp.reason && <p className="text-xs text-muted-foreground leading-relaxed">{comp.reason}</p>}
+                            <div className="space-y-0.5 min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-xs text-foreground">{comp.name}</span>
+                                <a
+                                  href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="group/link text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 transition-colors"
+                                >
+                                  <span>({comp.domain})</span>
+                                  <ExternalLink className="h-2.5 w-2.5 opacity-60 transition-transform duration-120 group-hover/link:translate-x-0.5" />
+                                </a>
                               </div>
-                              <div className={`h-5 w-5 rounded border flex items-center justify-center shrink-0 mt-0.5 ${comp.selected ? "bg-primary border-primary text-primary-foreground" : "border-border"}`}>
-                                {comp.selected && <Check className="h-3 w-3 stroke-[3]" />}
-                              </div>
+                              {comp.reason && (
+                                <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{comp.reason}</p>
+                              )}
                             </div>
-                          ))}
-                        </div>
+                            <div className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-150 ${
+                              comp.selected ? "bg-primary border-primary text-primary-foreground" : "border-border"
+                            }`}>
+                              {comp.selected && <Check className="h-3 w-3 stroke-[3]" />}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     )}
 
                     {/* Manual Competitor Input Form */}
                     {showManualCompInput && (
-                      <div className="p-3.5 rounded-lg border border-primary/30 bg-accent/30 space-y-3">
-                        <div className="text-xs font-bold text-foreground flex items-center justify-between">
-                          <span>Add Direct Competitor</span>
+                      <div className="p-3 rounded-md border border-border bg-muted/20 space-y-2.5">
+                        <div className="text-xs font-medium text-foreground flex items-center justify-between">
+                          <span>Add competitor</span>
                           <button
                             type="button"
                             onClick={() => setShowManualCompInput(false)}
-                            className="text-muted-foreground hover:text-foreground text-xs cursor-pointer"
+                            className="text-muted-foreground hover:text-foreground cursor-pointer"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -1182,17 +1059,17 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <input
                             type="text"
-                            placeholder="Competitor Name (e.g. Apex Health)"
+                            placeholder="Company name"
                             value={customCompName}
                             onChange={(e) => setCustomCompName(e.target.value)}
-                            className="p-2 text-xs rounded border border-border bg-card text-foreground font-medium"
+                            className="h-8 px-2.5 text-xs rounded-md border border-border bg-background text-foreground"
                           />
                           <input
                             type="text"
-                            placeholder="Domain (e.g. apexhealth.com)"
+                            placeholder="Website (e.g. domain.com)"
                             value={customCompDomain}
                             onChange={(e) => setCustomCompDomain(e.target.value)}
-                            className="p-2 text-xs rounded border border-border bg-card text-foreground font-medium"
+                            className="h-8 px-2.5 text-xs rounded-md border border-border bg-background text-foreground"
                           />
                         </div>
                         <div className="flex justify-end gap-2">
@@ -1200,7 +1077,6 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                             variant="ghost"
                             size="sm"
                             onClick={() => setShowManualCompInput(false)}
-                            className="h-7 text-xs"
                           >
                             Cancel
                           </Button>
@@ -1208,10 +1084,8 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                             size="sm"
                             disabled={!customCompName.trim() || !customCompDomain.trim()}
                             onClick={handleAddCustomCompetitor}
-                            className="h-7 text-xs font-bold gap-1"
                           >
-                            <Plus className="h-3 w-3" />
-                            Add to Audit
+                            Add to list
                           </Button>
                         </div>
                       </div>
@@ -1225,289 +1099,166 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
             {step === 3 && (
               <motion.div 
                 key="step-3"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-5"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
+                className="space-y-4"
               >
-                <div className="space-y-2">
-                  <div className="flex justify-between text-xs font-bold uppercase tracking-wider font-semibold">
-                    <span className="text-foreground flex items-center gap-1.5">
-                      <Loader2 className={`h-3.5 w-3.5 text-primary ${isScraping ? "animate-spin" : ""}`} />
-                      <span>{isScraping ? `Scraping & ${schemaType.toUpperCase()} Extraction` : "Extraction Complete"}</span>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-foreground font-medium flex items-center gap-1.5">
+                      {isScraping && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+                      <span>{isScraping ? "Extracting competitor positioning..." : "Extraction complete"}</span>
                     </span>
-                    <span className="text-primary font-black">{scrapingProgress}%</span>
+                    <span className="text-muted-foreground">{scrapingProgress}%</span>
                   </div>
-                  <div className="w-full bg-accent h-2 rounded overflow-hidden border border-border">
+                  <div className="w-full bg-muted/50 h-1.5 rounded-full overflow-hidden">
                     <div
-                      className="bg-primary h-full transition-all duration-300"
+                      className="bg-primary h-full transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{ width: `${scrapingProgress}%` }}
                     />
                   </div>
                 </div>
 
-                {/* Multi-column Scraper Terminal IDE Layout */}
-                <div className="space-y-4">
-                  {isScraping && (
-                    <>
-                      <div className="w-full h-16 rounded-xl border border-primary/20 bg-primary/5 flex items-center justify-between px-8 relative overflow-hidden shadow-inner">
-                        <div className="absolute inset-0 w-[200%] bg-[linear-gradient(90deg,transparent_0%,rgba(var(--primary),0.05)_50%,transparent_100%)] animate-sweep" />
-                        <div className="relative z-10 flex flex-col items-center gap-1">
-                          <Globe className="h-5 w-5 text-primary animate-pulse" />
-                          <span className="text-[8px] font-bold text-primary uppercase tracking-widest">Web Node</span>
-                        </div>
-                        
-                        <div className="flex-1 px-8 flex justify-center items-center relative h-full">
-                          <div className="absolute left-6 right-6 h-px bg-primary/20 top-1/2" />
-                          <div 
-                            className="absolute left-6 h-px bg-primary top-1/2 transition-all duration-300" 
-                            style={{ width: `calc(${scrapingProgress}% - 48px)` }} 
-                          />
-                          <div className="absolute left-6 right-6 top-1/2 h-full overflow-hidden flex items-center -translate-y-1/2">
-                             <motion.div 
-                                animate={{ x: ["-10%", "1000%"] }}
-                                transition={{ repeat: Infinity, duration: isBoosted ? 0.6 : 1.2, ease: "linear" }}
-                                className="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_8px_2px_rgba(var(--primary),0.8)]"
-                             />
-                          </div>
-                        </div>
-
-                        <div className="relative z-10 flex flex-col items-center gap-1">
-                          <Database className="h-5 w-5 text-primary animate-pulse" />
-                          <span className="text-[8px] font-bold text-primary uppercase tracking-widest">Extracted</span>
-                        </div>
-                      </div>
-
-                      {/* Interactive Hub Widget on Scraping screen */}
-                      <div className="p-4 rounded-xl border border-primary/20 bg-card shadow-sm space-y-3 text-left">
-                        <div className="flex items-center justify-between border-b border-border pb-2">
-                          <div className="flex items-center gap-2">
-                            <Compass className="h-4 w-4 text-amber-500" />
-                            <span className="text-xs font-black text-foreground uppercase tracking-wider font-serif-header">Interactive Intel Hub</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setIsBoosted(!isBoosted)}
-                            className={`text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded border transition-all cursor-pointer flex items-center gap-1.5 ${isBoosted ? "bg-emerald-500 text-white border-emerald-600 shadow-sm" : "bg-accent border-border text-muted-foreground hover:text-foreground"}`}
-                          >
-                            <Gauge className={`h-3 w-3 ${isBoosted ? "text-white animate-pulse" : "text-amber-500"}`} />
-                            <span>{isBoosted ? "Engine Turbo 2X" : "Accelerate Engine"}</span>
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {/* Tip Carousel */}
-                          <div className="bg-accent/40 p-3 rounded-lg border border-border space-y-1.5 relative overflow-hidden flex flex-col justify-between">
-                            <div className="flex justify-between items-center">
-                              <div className="flex items-center gap-2">
-                                {(() => {
-                                  const TipIcon = intelTips[currentTipIndex].icon
-                                  return (
-                                    <div className="h-5 w-5 rounded bg-primary/10 border border-primary/25 flex items-center justify-center text-primary shadow-xs">
-                                      <TipIcon className="h-3 w-3" />
-                                    </div>
-                                  )
-                                })()}
-                                <span className="text-[9.5px] font-black text-primary uppercase tracking-widest">{intelTips[currentTipIndex].title}</span>
-                                <span className="text-[7.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-accent border border-border text-muted-foreground">{intelTips[currentTipIndex].tag}</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setCurrentTipIndex((prev) => (prev + 1) % intelTips.length)}
-                                className="text-[9px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer group"
-                              >
-                                <span>Next Tip</span>
-                                <ChevronRight className="h-3 w-3 text-primary group-hover:translate-x-0.5 transition-transform" />
-                              </button>
-                            </div>
-                            <p className="text-xs text-foreground font-medium leading-relaxed">
-                              &quot;{intelTips[currentTipIndex].text}&quot;
-                            </p>
-                          </div>
-
-                          {/* Mini Poll */}
-                          <div className="space-y-1 bg-accent/20 p-3 rounded-lg border border-border">
-                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-wider block">Quick Poll: What is your primary audit goal?</span>
-                            <div className="space-y-1">
-                              {pollOptions.map((opt, oidx) => {
-                                const OptIcon = opt.icon
-                                return (
-                                  <button
-                                    key={oidx}
-                                    type="button"
-                                    onClick={() => setPollSelected(oidx)}
-                                    className={`w-full p-1.5 rounded border text-[9px] font-bold transition-all flex justify-between items-center cursor-pointer group ${pollSelected === oidx ? "border-primary bg-primary/10 text-primary shadow-sm" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
-                                  >
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="text-[7px] font-mono font-extrabold uppercase px-1 py-0.5 rounded bg-accent border border-border text-muted-foreground group-hover:text-primary">{opt.tag}</span>
-                                      <OptIcon className="h-3 w-3 text-primary opacity-70 group-hover:opacity-100" />
-                                      <span>{opt.label}</span>
-                                    </div>
-                                    {pollSelected !== null && (
-                                      <span className="text-[8px] font-black text-primary ml-1">{opt.percentage}%</span>
-                                    )}
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {/* User-Friendly Domain Extraction Progress List */}
-                  <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden paper-shadow">
-                    <div className="p-3.5 border-b border-border/80 flex items-center justify-between bg-accent/20">
-                      <div className="flex items-center gap-2">
-                        <Globe className="h-4 w-4 text-primary" />
-                        <span className="text-xs font-black uppercase tracking-wider text-foreground font-serif-header">
-                          Target Intelligence Extraction
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono font-bold bg-accent border border-border px-2 py-0.5 rounded text-muted-foreground">
-                          {scrapedFiles.filter((f) => f.status === "done" || f.status === "error").length} / {scrapedFiles.length} Completed
-                        </span>
-                        {/* Hidden Dev Diagnostic toggle */}
-                        <button
-                          type="button"
-                          onClick={() => setShowDevLogs((prev) => !prev)}
-                          className="text-[9px] text-muted-foreground hover:text-foreground font-bold px-1.5 py-0.5 rounded hover:bg-accent transition-colors"
-                          title="Toggle Developer Diagnostics (Ctrl+Shift+D)"
-                        >
-                          {showDevLogs ? "Hide Diagnostics" : "Diagnostics"}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="p-3 space-y-2 max-h-[260px] overflow-y-auto">
-                      {scrapedFiles.map((file, idx) => {
-                        const isTarget = file.isSelf
-                        return (
-                          <div
-                            key={idx}
-                            className={`p-2.5 rounded-lg border text-left transition-all flex items-center justify-between gap-3 ${
-                              file.status === "active"
-                                ? "border-primary/50 bg-primary/5 shadow-xs"
-                                : file.status === "done"
-                                ? "border-border bg-card"
-                                : file.status === "error"
-                                ? "border-amber-500/20 bg-amber-500/5"
-                                : "border-border/60 bg-accent/10 opacity-70"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                              <div
-                                className={`h-7 w-7 rounded-md border flex items-center justify-center shrink-0 text-xs font-serif-header font-black ${
-                                  isTarget
-                                    ? "bg-primary/10 border-primary/30 text-primary"
-                                    : "bg-accent border-border text-muted-foreground"
-                                }`}
-                              >
-                                {file.name[0]?.toUpperCase() || "C"}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-bold text-xs text-foreground truncate">
-                                    {file.name}
-                                  </span>
-                                  {isTarget && (
-                                    <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/20 uppercase tracking-wide">
-                                      Target
-                                    </span>
-                                  )}
-                                  {file.domain && (
-                                    <span className="text-[10px] text-muted-foreground font-mono truncate">
-                                      ({file.domain})
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Status Indicator */}
-                            <div className="shrink-0 flex items-center gap-1.5">
-                              {file.status === "pending" && (
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
-                                  <span>Queued</span>
-                                </div>
-                              )}
-                              {file.status === "active" && (
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-primary animate-pulse bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                  <span>Extracting Profile...</span>
-                                </div>
-                              )}
-                              {file.status === "done" && (
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                                  <Check className="h-3 w-3 stroke-[3]" />
-                                  <span>Verified & Analyzed</span>
-                                </div>
-                              )}
-                              {file.status === "error" && (
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
-                                  <AlertCircle className="h-3 w-3" />
-                                  <span>Public Data Recorded</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )
-                      })}
+                {/* Extraction Target List */}
+                <div className="rounded-md border border-border bg-card overflow-hidden">
+                  <div className="p-2.5 border-b border-border flex items-center justify-between bg-muted/20 text-xs">
+                    <span className="font-medium text-foreground">Competitors</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">
+                        {scrapedFiles.filter((f) => f.status === "done" || f.status === "error").length} of {scrapedFiles.length} complete
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowDevLogs((prev) => !prev)}
+                        className="text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        {showDevLogs ? "Hide log" : "Log"}
+                      </button>
                     </div>
                   </div>
 
-                  {/* Developer Diagnostic Log Drawer (Hidden by default, gated by showDevLogs or Ctrl+Shift+D) */}
-                  {showDevLogs && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="space-y-2 pt-2 border-t border-dashed border-border"
-                    >
-                      <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
-                        <div className="flex items-center gap-1.5">
-                          <Terminal className="h-3.5 w-3.5 text-amber-500" />
-                          <span className="font-bold text-amber-500">Developer Diagnostic Log (Raw Output)</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={copyTerminalLogs}
-                          className="text-[10px] px-2 py-0.5 rounded border border-border bg-card hover:bg-accent font-bold cursor-pointer"
+                  <div className="p-2 space-y-1 max-h-[240px] overflow-y-auto">
+                    {scrapedFiles.map((file, idx) => {
+                      const isTarget = file.isSelf
+                      return (
+                        <div
+                          key={idx}
+                          className="p-2 rounded-md border border-border/60 flex items-center justify-between gap-3 text-xs"
                         >
-                          {copiedLogs ? "Copied" : "Copy Raw Log"}
-                        </button>
-                      </div>
-
-                      <div
-                        ref={logContainerRef}
-                        className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 h-[180px] overflow-y-auto text-[10px] font-mono leading-relaxed text-zinc-300 space-y-1 shadow-inner"
-                      >
-                        {scrapingLogs.map((log, idx) => (
-                          <div key={idx} className="text-zinc-400">
-                            {log}
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <span className="font-medium text-foreground truncate">{file.name}</span>
+                            {isTarget && (
+                              <span className="text-[10px] text-muted-foreground border border-border px-1 rounded">
+                                Target
+                              </span>
+                            )}
+                            {file.domain && (
+                              <span className="text-muted-foreground truncate">
+                                {file.domain}
+                              </span>
+                            )}
                           </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
+
+                          <div className="shrink-0 text-xs text-muted-foreground min-w-[70px] text-right">
+                            <AnimatePresence mode="wait">
+                              {file.status === "pending" && (
+                                <motion.span
+                                  key="pending"
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
+                                  className="text-muted-foreground"
+                                >
+                                  Queued
+                                </motion.span>
+                              )}
+                              {file.status === "active" && (
+                                <motion.span
+                                  key="active"
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
+                                  className="inline-flex items-center gap-1 text-foreground"
+                                >
+                                  <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                                  <span>Extracting</span>
+                                </motion.span>
+                              )}
+                              {file.status === "done" && (
+                                <motion.span
+                                  key="done"
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
+                                  className="inline-flex items-center gap-1 text-foreground"
+                                >
+                                  <Check className="h-3.5 w-3.5 text-primary" />
+                                  <span>Done</span>
+                                </motion.span>
+                              )}
+                              {file.status === "error" && (
+                                <motion.span
+                                  key="error"
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
+                                  className="text-muted-foreground"
+                                >
+                                  Limited data
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
+
+                {/* Developer Diagnostic Log Drawer */}
+                {showDevLogs && (
+                  <div className="space-y-1.5 pt-2 border-t border-border">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
+                      <span>Log output</span>
+                      <button
+                        type="button"
+                        onClick={copyTerminalLogs}
+                        className="hover:text-foreground cursor-pointer"
+                      >
+                        {copiedLogs ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <div
+                      ref={logContainerRef}
+                      className="rounded-md border border-border bg-muted/40 p-2.5 h-[140px] overflow-y-auto text-[11px] font-mono leading-relaxed text-muted-foreground space-y-0.5"
+                    >
+                      {scrapingLogs.map((log, idx) => (
+                        <div key={idx}>{log}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between p-6 border-t border-border bg-accent/20 dark:bg-accent/5 backdrop-blur-sm z-10">
-          <div className="text-xs text-muted-foreground font-bold">
-            {step === 1 && "All parameters are processed securely."}
-            {step === 2 && !isGrounding && `${discoveredCompetitors.filter(c => c.selected).length} direct competitors mapped.`}
-            {step === 3 && isScraping && `Extracting ${schemaType.toUpperCase()} schema fields...`}
+        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted/10">
+          <div className="text-xs text-muted-foreground">
+            {step === 1 && "Inputs processed securely."}
+            {step === 2 && !isGrounding && `${discoveredCompetitors.filter(c => c.selected).length} competitors selected.`}
+            {step === 3 && isScraping && "Running extraction..."}
+            {step === 3 && !isScraping && "Ready to view."}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {step === 1 && (
               guestGateError ? (
                 <Button
@@ -1515,31 +1266,32 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                     onClose()
                     onRequireAuth?.()
                   }}
-                  className="gap-2 h-11 px-6 text-sm rounded font-bold shadow-md cursor-pointer paper-button bg-primary text-primary-foreground"
+                  className="cursor-pointer active:scale-[0.98] transition-all duration-120"
                 >
-                  <User className="h-4 w-4" />
-                  <span>Sign Up to Run More</span>
+                  Sign up
                 </Button>
               ) : (
                 <Button
-                  disabled={!businessName.trim() || (showManualFallback && !manualDescription.trim())}
+                  disabled={!businessName.trim() || (showManualFallback && !manualDescription.trim()) || isGrounding}
+                  isLoading={isGrounding}
                   onClick={runGroundingDiscovery}
-                  className="gap-2 h-11 px-6 text-sm rounded font-bold shadow-md cursor-pointer paper-button"
+                  className="group cursor-pointer active:scale-[0.98] transition-all duration-120"
                 >
-                  <span>Start Grounded Search</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <span>Search competitors</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
                 </Button>
               )
             )}
 
             {step === 2 && !isGrounding && (
               <Button
-                disabled={discoveredCompetitors.filter(c => c.selected).length === 0}
+                disabled={discoveredCompetitors.filter(c => c.selected).length === 0 || isScraping}
+                isLoading={isScraping}
                 onClick={runScrapingAndExtraction}
-                className="gap-2 h-11 px-6 text-sm rounded font-bold shadow-md cursor-pointer paper-button"
+                className="group cursor-pointer active:scale-[0.98] transition-all duration-120"
               >
-                <span>Scrape & Compile Matrix</span>
-                <Play className="h-4 w-4 fill-current" />
+                <span>Extract data</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
               </Button>
             )}
 
@@ -1549,13 +1301,14 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                   onComplete(completedReport)
                   onClose()
                 }}
-                className="gap-2 h-11 px-6 text-sm rounded font-bold shadow-md cursor-pointer paper-button bg-green-600 hover:bg-green-700 text-white"
+                className="group cursor-pointer active:scale-[0.98] transition-all duration-120"
               >
-                <span>View Comparison Report</span>
-                <CheckCircle2 className="h-4 w-4" />
+                <span>Open report</span>
+                <CheckCircle2 className="h-3.5 w-3.5 transition-transform duration-150 group-hover:scale-110" />
               </Button>
             )}
           </div>
+        </div>
         </div>
       </motion.div>
     </div>

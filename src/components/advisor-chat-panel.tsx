@@ -92,14 +92,14 @@ function FormattedMessageContent({ content }: { content: string }) {
         // Headers (### or ##)
         if (trimmed.startsWith("### ")) {
           return (
-            <h4 key={idx} className="font-serif-header font-black text-sm text-foreground pt-1.5 border-b border-border/40 pb-0.5">
+            <h4 key={idx} className="font-semibold text-xs text-foreground pt-1.5 border-b border-border/40 pb-0.5">
               {trimmed.replace(/^###\s+/, "")}
             </h4>
           )
         }
         if (trimmed.startsWith("## ")) {
           return (
-            <h3 key={idx} className="font-serif-header font-black text-base text-foreground pt-2 border-b border-border/60 pb-1">
+            <h3 key={idx} className="font-semibold text-sm text-foreground pt-2 border-b border-border/60 pb-1">
               {trimmed.replace(/^##\s+/, "")}
             </h3>
           )
@@ -110,7 +110,7 @@ function FormattedMessageContent({ content }: { content: string }) {
           const rawText = trimmed.replace(/^[-*]\s+/, "")
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
+              <span className="text-muted-foreground select-none">•</span>
               <span>{parseInlineBold(rawText)}</span>
             </div>
           )
@@ -121,7 +121,7 @@ function FormattedMessageContent({ content }: { content: string }) {
         if (numMatch) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="font-bold text-primary text-[11px] min-w-[14px] shrink-0">{numMatch[1]}.</span>
+              <span className="font-medium text-muted-foreground text-[11px] min-w-[14px] shrink-0">{numMatch[1]}.</span>
               <span>{parseInlineBold(numMatch[2])}</span>
             </div>
           )
@@ -138,7 +138,7 @@ function parseInlineBold(text: string) {
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={i} className="font-black text-foreground">
+        <strong key={i} className="font-semibold text-foreground">
           {part.slice(2, -2)}
         </strong>
       )
@@ -259,36 +259,30 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
         {isAuditReady && report ? (
           <button
             onClick={() => setIsOpen(true)}
-            className="paper-button bg-card border border-border px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 cursor-pointer hover:border-primary/50 transition-all group select-none"
-            style={{
-              boxShadow: "2px 3px 0px rgba(0, 0, 0, 0.15), 0px 10px 15px -3px rgba(0,0,0,0.1)"
-            }}
+            className="group bg-card border border-border px-3.5 py-2.5 rounded-lg shadow-sm flex items-center gap-2.5 cursor-pointer hover:border-foreground/20 active:scale-[0.98] transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center border border-primary/25 group-hover:scale-105 transition-transform shadow-inner">
-              <MessageSquare className="h-4.5 w-4.5 stroke-[2.5]" />
+            <div className="h-7 w-7 rounded-full bg-muted text-foreground flex items-center justify-center border border-border transition-transform duration-150 group-hover:scale-105">
+              <MessageSquare className="h-3.5 w-3.5" />
             </div>
             <div className="flex flex-col items-start text-left">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black font-serif-header text-foreground leading-tight">Ask the Advisor</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-              <span className="text-[10px] uppercase font-bold tracking-widest text-primary">
-                {report.businessName} · Strategy Ready
+              <span className="text-xs font-semibold text-foreground leading-tight group-hover:text-primary transition-colors">Strategy advisor</span>
+              <span className="text-[10px] text-muted-foreground">
+                {report.businessName}
               </span>
             </div>
           </button>
         ) : (
           <div
-            className="paper-button bg-card/60 border border-border/80 px-4 py-3 rounded-xl shadow-sm flex items-center gap-3 opacity-60 cursor-not-allowed select-none"
+            className="bg-card/60 border border-border px-3.5 py-2.5 rounded-lg shadow-xs flex items-center gap-2.5 opacity-60 cursor-not-allowed select-none"
             title="Complete an audit to unlock Strategy Advisor"
           >
-            <div className="h-9 w-9 rounded-full bg-muted text-muted-foreground flex items-center justify-center border border-border">
-              <Lock className="h-4 w-4 stroke-[2]" />
+            <div className="h-7 w-7 rounded-full bg-muted text-muted-foreground flex items-center justify-center border border-border">
+              <Lock className="h-3.5 w-3.5" />
             </div>
             <div className="flex flex-col items-start text-left">
-              <span className="text-sm font-black font-serif-header text-muted-foreground leading-tight">Strategy Advisor</span>
-              <span className="text-[9px] uppercase font-bold tracking-widest text-muted-foreground/80">
-                Complete an audit to unlock
+              <span className="text-xs font-semibold text-muted-foreground leading-tight">Strategy advisor</span>
+              <span className="text-[10px] text-muted-foreground">
+                Run an audit first
               </span>
             </div>
           </div>
@@ -305,7 +299,7 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="fixed inset-0 bg-foreground/20 backdrop-blur-[1px] z-50"
+              className="fixed inset-0 bg-background/60 backdrop-blur-xs z-50"
             />
 
             {/* Panel */}
@@ -313,54 +307,52 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
               initial={{ x: "100%", opacity: 0.5 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: "100%", opacity: 0.5 }}
-              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="fixed top-0 right-0 bottom-0 w-[460px] max-w-[94vw] bg-background border-l border-border z-50 flex flex-col shadow-2xl"
+              transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+              className="fixed top-0 right-0 bottom-0 w-[440px] max-w-[94vw] bg-card border-l border-border z-50 flex flex-col shadow-lg"
             >
               {/* Header */}
-              <div className="p-4 border-b border-border bg-card flex items-center justify-between z-10 paper-shadow relative">
-                <div className="flex items-center gap-3">
-                  {/* Monogram Avatar */}
-                  <div className="h-10 w-10 rounded-lg border border-border bg-accent text-primary font-serif-header font-bold text-base flex items-center justify-center shrink-0 select-none shadow-sm">
+              <div className="p-4 border-b border-border bg-card flex items-center justify-between z-10">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-full border border-border bg-muted text-foreground font-semibold text-xs flex items-center justify-center shrink-0">
                     {report.businessName[0]?.toUpperCase() || "A"}
                   </div>
                   <div>
-                    <h2 className="font-serif-header font-black text-base text-foreground leading-tight">Strategy Advisor</h2>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-primary flex items-center gap-1">
-                      <ShieldCheck className="h-3 w-3 inline" />
-                      <span>{report.businessName} Audit Active</span>
+                    <h2 className="font-semibold text-sm text-foreground leading-tight">Strategy advisor</h2>
+                    <p className="text-xs text-muted-foreground">
+                      {report.businessName}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
                   <button
                     onClick={resetChatForCurrentAudit}
-                    title="Reset Conversation"
-                    className="p-2 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    title="Reset conversation"
+                    className="group p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-all duration-120 active:scale-[0.96] cursor-pointer"
                   >
-                    <RotateCcw className="h-4 w-4" />
+                    <RotateCcw className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-90" />
                   </button>
                   <button
                     onClick={() => setIsOpen(false)}
-                    title="Close (Esc)"
-                    className="p-2 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    title="Close"
+                    className="group p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-all duration-120 active:scale-[0.96] cursor-pointer"
                   >
-                    <X className="h-5 w-5" />
+                    <X className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
                   </button>
                 </div>
               </div>
 
               {/* Resolved Context Banner */}
-              <div className="bg-secondary/40 border-b border-border/80 px-4 py-2 flex items-center justify-between text-[11px] font-medium text-secondary-foreground">
+              <div className="bg-muted/40 border-b border-border px-4 py-2 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="truncate">
-                  Target: <strong className="font-bold">{report.businessName}</strong> ({report.scale || "startup"})
+                  {report.businessName} ({report.scale || "startup"})
                 </span>
-                <span className="text-[10px] font-bold text-muted-foreground shrink-0 ml-2 uppercase tracking-wide">
-                  {report.competitors.length} Competitors Grounded
+                <span className="text-[11px] shrink-0 ml-2">
+                  {report.competitors.length} competitors
                 </span>
               </div>
 
               {/* Messages Area */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-6 paper-grid relative">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
                 {messages.map((msg, i) => (
                   <div
                     key={i}
@@ -368,48 +360,31 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
                   >
                     <div
                       className={`
-                        relative max-w-[90%] p-4 text-xs sm:text-sm leading-relaxed paper-shadow
+                        max-w-[90%] p-3.5 text-xs leading-relaxed rounded-lg border
                         ${msg.role === "user" 
-                          ? "bg-accent border border-border/80 folded-corner" 
-                          : "bg-card border border-primary/20"
+                          ? "bg-muted/60 border-border text-foreground" 
+                          : "bg-background border-border text-foreground"
                         }
                       `}
-                      style={{
-                        borderRadius: msg.role === "user" ? "2px 2px 2px 8px" : "2px 8px 2px 2px"
-                      }}
                     >
-                      {/* Wax stamp for advisor messages */}
-                      {msg.role === "advisor" && (
-                        <div className="absolute -top-3 -left-3 h-6 w-6 rounded-full border border-dashed border-primary/60 bg-card text-primary font-serif-header font-black text-xs flex items-center justify-center shadow-sm shrink-0 select-none rotate-[12deg]">
-                          {report.businessName[0]?.toUpperCase() || "A"}
-                        </div>
-                      )}
-                      
-                      {msg.role === "advisor" && (
-                        <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary/20 rounded-tr-[8px]" />
-                      )}
-
                       <FormattedMessageContent content={msg.content} />
                     </div>
 
-                    {/* Sources "Clipped Receipt" */}
+                    {/* Sources links - plain neutral links */}
                     {msg.role === "advisor" && msg.sources && msg.sources.length > 0 && (
-                      <div className="mt-2 ml-4 w-[88%]">
-                        <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5 flex items-center gap-1">
-                          <span className="w-4 border-t border-border/60"></span>
-                          Sources ({msg.sources.length})
-                        </div>
-                        <div className="bg-card border-x border-b border-border border-t border-t-border/50 border-dashed p-2.5 rounded-b flex flex-col gap-1.5 shadow-sm paper-shadow relative before:absolute before:-top-[1px] before:left-0 before:right-0 before:h-[2px] before:bg-[repeating-linear-gradient(90deg,transparent,transparent_4px,var(--background)_4px,var(--background)_8px)]">
+                      <div className="mt-2 text-xs text-muted-foreground space-y-1 w-[90%]">
+                        <p className="font-medium text-foreground">Sources</p>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1">
                           {msg.sources.map((src, sidx) => (
                             <a
                               key={sidx}
                               href={src.uri}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[10px] text-foreground font-semibold hover:text-primary transition-colors flex items-start gap-1.5 group"
+                              className="group text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors flex items-center gap-1"
                             >
-                              <ExternalLink className="h-3 w-3 mt-0.5 opacity-50 group-hover:opacity-100 shrink-0 text-primary" />
-                              <span className="line-clamp-1 group-hover:underline">{src.title}</span>
+                              <ExternalLink className="h-3 w-3 shrink-0 transition-transform duration-120 group-hover:translate-x-0.5" />
+                              <span className="truncate max-w-[200px]">{src.title}</span>
                             </a>
                           ))}
                         </div>
@@ -420,21 +395,15 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
                 
                 {isLoading && (
                   <div className="flex items-start">
-                    <div className="max-w-[85%] p-4 text-sm bg-card border border-primary/20 paper-shadow rounded-sm relative">
-                      <div className="absolute -top-3 -left-3 h-6 w-6 rounded-full border border-dashed border-primary/60 bg-card text-primary font-serif-header font-black text-xs flex items-center justify-center shadow-sm shrink-0 select-none rotate-[12deg]">
-                        {report.businessName[0]?.toUpperCase() || "A"}
-                      </div>
-                      <div className="text-primary font-mono text-xs font-bold animate-pulse flex items-center gap-1.5">
-                        <span className="text-sm font-black">&gt;_</span>
-                        <span>Advisor is analyzing live search signals & audit matrix...</span>
-                      </div>
+                    <div className="max-w-[85%] p-3 text-xs bg-background border border-border rounded-lg text-muted-foreground">
+                      Thinking...
                     </div>
                   </div>
                 )}
 
                 {error && (
-                  <div className="flex justify-center my-4">
-                    <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold px-4 py-2 rounded shadow-sm folded-corner">
+                  <div className="flex justify-center my-2">
+                    <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs px-3 py-1.5 rounded-md">
                       {error}
                     </div>
                   </div>
@@ -444,7 +413,7 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
               </div>
 
               {/* Input Area */}
-              <div className="p-4 border-t border-border bg-card z-10 paper-shadow-hover relative">
+              <div className="p-3 border-t border-border bg-card">
                 <form onSubmit={handleSubmit} className="relative flex items-center">
                   <input
                     ref={inputRef}
@@ -452,15 +421,15 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={`Ask strategy for ${report.businessName}...`}
-                    className="w-full bg-input border border-border text-foreground text-sm font-medium rounded p-3 pr-12 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-muted-foreground"
+                    className="w-full bg-background border border-border text-foreground text-xs rounded-md px-3 py-2 pr-9 focus:outline-none focus:ring-1 focus:ring-foreground transition-colors placeholder:text-muted-foreground"
                     disabled={isLoading}
                   />
                   <button
                     type="submit"
                     disabled={isLoading || !input.trim()}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 bg-primary text-primary-foreground rounded flex items-center justify-center paper-button disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="group absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 bg-primary text-primary-foreground rounded flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96] transition-all duration-120"
                   >
-                    <Send className="h-4 w-4 ml-0.5" />
+                    <Send className="h-3 w-3 transition-transform duration-120 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </button>
                 </form>
               </div>

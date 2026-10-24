@@ -2,26 +2,18 @@
 
 import { useState, useRef, useEffect } from "react"
 import Link from "next/link"
+import { motion } from "framer-motion"
 import {
   ArrowLeft,
   Send,
   ExternalLink,
   Lock,
   RotateCcw,
-  Globe,
-  ShieldCheck,
-  CheckCircle2,
-  MapPin,
-  Info,
-  MessageSquare,
-  Lightbulb,
-  TrendingUp,
-  ShieldAlert,
-  Target,
-  PenTool,
+  Loader2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
+import { MOTION } from "@/lib/motion"
 
 interface Message {
   role: "user" | "advisor"
@@ -88,10 +80,6 @@ EXTRACTED COMPETITOR AUDIT MATRIX:
 ${compDetails}`
 }
 
-/**
- * Lightweight markdown-like formatter for bullet points, bold tags, and headers
- * without pulling in heavy external dependencies.
- */
 function FormattedMessageContent({ content }: { content: string }) {
   const lines = content.split("\n")
 
@@ -106,14 +94,14 @@ function FormattedMessageContent({ content }: { content: string }) {
         // Headers (### or ##)
         if (trimmed.startsWith("### ")) {
           return (
-            <h4 key={idx} className="font-serif-header font-black text-base text-foreground pt-2 border-b border-border/60 pb-1">
+            <h4 key={idx} className="font-semibold text-sm text-foreground pt-2 border-b border-border/60 pb-1">
               {trimmed.replace(/^###\s+/, "")}
             </h4>
           )
         }
         if (trimmed.startsWith("## ")) {
           return (
-            <h3 key={idx} className="font-serif-header font-black text-lg text-foreground pt-2 border-b border-border pb-1.5">
+            <h3 key={idx} className="font-semibold text-base text-foreground pt-2 border-b border-border pb-1.5">
               {trimmed.replace(/^##\s+/, "")}
             </h3>
           )
@@ -123,8 +111,8 @@ function FormattedMessageContent({ content }: { content: string }) {
         if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
           const rawText = trimmed.replace(/^[-*]\s+/, "")
           return (
-            <div key={idx} className="flex items-start gap-2.5 pl-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary mt-2 shrink-0" />
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="text-muted-foreground select-none">•</span>
               <span>{parseInlineBold(rawText)}</span>
             </div>
           )
@@ -134,8 +122,8 @@ function FormattedMessageContent({ content }: { content: string }) {
         const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/)
         if (numMatch) {
           return (
-            <div key={idx} className="flex items-start gap-2.5 pl-1">
-              <span className="font-bold text-primary text-xs min-w-[16px] shrink-0 mt-0.5">{numMatch[1]}.</span>
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="font-medium text-muted-foreground text-xs min-w-[16px] shrink-0 mt-0.5">{numMatch[1]}.</span>
               <span>{parseInlineBold(numMatch[2])}</span>
             </div>
           )
@@ -152,7 +140,7 @@ function parseInlineBold(text: string) {
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={i} className="font-black text-foreground">
+        <strong key={i} className="font-semibold text-foreground">
           {part.slice(2, -2)}
         </strong>
       )
@@ -169,7 +157,9 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
 
   const currentReportId = useRef<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const isInitialScrollRef = useRef(true)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   const isAuditReady = Boolean(
     report &&
@@ -189,6 +179,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
       ])
       setError(null)
       setInput("")
+      isInitialScrollRef.current = true
     }
   }
 
@@ -205,10 +196,20 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [report, isAuditReady])
 
-  // Scroll to bottom on new messages & focus input when the workspace opens
+  // Smart autoscroll: smooth-scroll only if user is already near bottom (or first render)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages])
+    const container = scrollContainerRef.current
+    if (!container) return
+    if (isInitialScrollRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "auto" })
+      isInitialScrollRef.current = false
+      return
+    }
+    const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 140
+    if (isNearBottom) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    }
+  }, [messages, isLoading])
 
   useEffect(() => {
     if (isAuditReady) {
@@ -262,24 +263,24 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
   if (!isAuditReady || !report) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center space-y-5 shadow-sm">
-          <div className="mx-auto h-12 w-12 rounded-xl border border-border bg-accent text-muted-foreground flex items-center justify-center">
+        <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-center space-y-4">
+          <div className="mx-auto h-10 w-10 rounded-md border border-border bg-muted text-muted-foreground flex items-center justify-center">
             <Lock className="h-5 w-5" />
           </div>
-          <div className="space-y-2">
-            <h1 className="text-xl font-black tracking-tight text-foreground font-serif-header">
-              Strategy Advisor Locked
+          <div className="space-y-1">
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">
+              Strategy advisor locked
             </h1>
-            <p className="text-xs text-muted-foreground leading-relaxed font-semibold">
-              The Strategy Advisor works from a completed competitor audit dossier. Run an audit first, then open the advisor from its report.
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              The strategy advisor requires a completed competitor audit report. Run an audit first, then open the advisor.
             </p>
           </div>
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-2 rounded-lg font-black h-10 px-5 bg-primary text-primary-foreground border-2 border-primary/25 cursor-pointer text-xs uppercase tracking-wider hover:bg-primary/90 transition-colors"
+            className="inline-flex items-center justify-center gap-2 rounded-md font-medium h-9 px-4 bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Back to Dashboard</span>
+            <span>Back to audits</span>
           </Link>
         </div>
       </div>
@@ -291,87 +292,75 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
   return (
     <div className="flex flex-1 min-h-0 w-full">
       {/* Grounding Context Sidebar (desktop) */}
-      <aside className="hidden lg:flex w-80 shrink-0 flex-col border-r border-border bg-card/40">
-        <div className="p-5 border-b border-border space-y-4">
-          <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <Info className="h-3.5 w-3.5 text-primary" />
-            <span>Audit Grounding Context</span>
-          </p>
-
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-full border border-primary/30 bg-primary/10 text-primary font-serif-header font-black text-lg flex items-center justify-center shrink-0">
+      <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-border bg-card">
+        <div className="p-4 border-b border-border space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-full border border-border bg-muted text-foreground font-semibold text-xs flex items-center justify-center shrink-0">
               {report.businessName[0]?.toUpperCase() || "A"}
             </div>
             <div className="min-w-0">
-              <h2 className="font-black text-base text-foreground leading-tight tracking-tight font-serif-header truncate">
+              <h2 className="font-semibold text-sm text-foreground truncate">
                 {report.businessName}
               </h2>
               {report.website && (
-                <span className="mt-1 inline-flex max-w-full items-center gap-1 text-[9px] font-bold text-primary uppercase tracking-widest bg-accent border border-border px-2 py-0.5 rounded">
-                  <Globe className="h-2.5 w-2.5 shrink-0" />
-                  <span className="truncate">{report.website}</span>
-                </span>
+                <p className="text-xs text-muted-foreground truncate">
+                  {report.website}
+                </p>
               )}
             </div>
           </div>
 
-          {/* Status badges */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-green-700 dark:text-primary bg-accent border border-border px-2 py-0.5 rounded">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Strategy Ready</span>
-            </span>
-            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground bg-accent border border-border px-2 py-0.5 rounded">
-              {report.scale || "startup"} Scale
-            </span>
-            {report.schemaType && (
-              <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground bg-accent border border-border px-2 py-0.5 rounded">
-                {report.schemaType === "local" ? "Local Schema" : "Website Schema"}
-              </span>
+          {/* Meta details */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <span>{report.scale} scale</span>
+            <span>·</span>
+            <span>{report.schemaType === "local" ? "Local schema" : "Website schema"}</span>
+            {report.location && (
+              <>
+                <span>·</span>
+                <span>{report.location}</span>
+              </>
             )}
           </div>
 
           {report.description && (
-            <p className="text-[11px] text-muted-foreground leading-relaxed font-medium line-clamp-4">
+            <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
               {report.description}
             </p>
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-3">
-          <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-              <span>Competitors Grounded</span>
-            </span>
-            <span className="text-foreground">{report.competitors.length}</span>
-          </p>
+        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground font-medium pb-1">
+            <span>Competitors</span>
+            <span>{report.competitors.length}</span>
+          </div>
 
           {report.competitors.map((comp, idx) => (
             <div
               key={idx}
-              className={`p-3 rounded-xl border transition-colors ${comp.isSelf ? "border-primary/40 bg-primary/[0.04] dark:bg-primary/[0.02]" : "border-border bg-card"}`}
+              className={`p-2.5 rounded-md border text-xs ${comp.isSelf ? "border-border bg-muted/30" : "border-border bg-card"}`}
             >
-              <div className="flex items-center gap-2.5">
-                <div className={`h-6 w-6 rounded-full border text-[10px] font-serif-header font-black flex items-center justify-center shrink-0 ${comp.isSelf ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-accent text-muted-foreground"}`}>
+              <div className="flex items-center gap-2">
+                <div className="h-6 w-6 rounded-full border border-border bg-muted text-[10px] font-medium flex items-center justify-center shrink-0 text-foreground">
                   {comp.name[0]?.toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs font-black text-foreground truncate">{comp.name}</span>
+                    <span className="font-medium text-foreground truncate">{comp.name}</span>
                     {comp.isSelf && (
-                      <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/20 uppercase tracking-wide shrink-0">
+                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-foreground border border-border shrink-0">
                         Target
                       </span>
                     )}
                     {comp.insufficientData && (
-                      <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase tracking-wide shrink-0">
+                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border shrink-0">
                         Unreachable
                       </span>
                     )}
                   </div>
                   {comp.domain && (
-                    <span className="text-[10px] font-mono text-muted-foreground block truncate mt-0.5">{comp.domain}</span>
+                    <span className="text-[11px] text-muted-foreground block truncate mt-0.5">{comp.domain}</span>
                   )}
                 </div>
               </div>
@@ -383,71 +372,60 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
       {/* Chat Column */}
       <section className="flex flex-col flex-1 min-w-0">
         {/* Workspace Header */}
-        <header className="h-14 shrink-0 border-b border-border bg-card/90 backdrop-blur-md flex items-center justify-between gap-3 px-4 sm:px-6">
+        <header className="h-14 shrink-0 border-b border-border bg-card flex items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/"
-              aria-label="Back to audit report"
-              className="h-9 w-9 shrink-0 rounded-xl border border-border/80 bg-background text-foreground hover:bg-accent hover:text-accent-foreground flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Back to audits"
+              className="group h-8 w-8 shrink-0 rounded-md border border-border bg-background text-foreground hover:bg-muted hover:border-foreground/20 flex items-center justify-center transition-all duration-120 active:scale-[0.96] cursor-pointer"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-x-0.5" />
             </Link>
-            <div className="min-w-0 flex items-center gap-2.5">
-              <div className="h-8 w-8 lg:hidden rounded-full border border-primary/30 bg-primary/10 text-primary font-serif-header font-black text-sm flex items-center justify-center shrink-0">
-                {report.businessName[0]?.toUpperCase() || "A"}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-sm font-black tracking-tight text-foreground truncate font-serif-header">
-                    Strategy Advisor
-                  </h1>
-                  <span className="hidden sm:inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-green-700 dark:text-primary bg-accent border border-border px-1.5 py-0.5 rounded shrink-0">
-                    <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Strategy Ready</span>
-                  </span>
-                </div>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate flex items-center gap-1">
-                  <MessageSquare className="h-2.5 w-2.5 text-primary shrink-0" />
-                  <span className="truncate">{report.businessName}{report.website ? ` · ${report.website}` : ""}</span>
-                </p>
-              </div>
+            <div className="min-w-0">
+              <h1 className="text-sm font-semibold tracking-tight text-foreground truncate">
+                Strategy advisor
+              </h1>
+              <p className="text-xs text-muted-foreground truncate">
+                {report.businessName}{report.website ? ` · ${report.website}` : ""}
+              </p>
             </div>
           </div>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={resetChatForCurrentAudit}
-            title="Reset Conversation"
-            className="p-2 rounded-lg border border-border bg-card hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+            className="group h-8 gap-1.5 text-xs cursor-pointer active:scale-[0.98] transition-all duration-[120ms] hover:border-foreground/20"
           >
-            <RotateCcw className="h-4 w-4" />
-            <span className="hidden sm:inline text-[10px] font-black uppercase tracking-wider">Reset</span>
-          </button>
+            <RotateCcw className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-90" />
+            <span>Reset</span>
+          </Button>
         </header>
 
         {/* Messages Area */}
-        <div className="flex-1 overflow-y-auto">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
             {messages.map((msg, i) => (
-              <div
+              <motion.div
                 key={i}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
                 className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
               >
                 {msg.role === "advisor" ? (
                   <div className="flex items-start gap-3 max-w-full w-full">
-                    <div className="h-7 w-7 rounded-full border border-primary/30 bg-primary/10 text-primary font-serif-header font-black text-xs flex items-center justify-center shrink-0 mt-1">
+                    <div className="h-7 w-7 rounded-full border border-border bg-muted text-foreground text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
                       {report.businessName[0]?.toUpperCase() || "A"}
                     </div>
-                    <div className="bg-card border border-primary/20 rounded-2xl rounded-tl-sm p-5 flex-1 min-w-0 shadow-sm">
+                    <div className="bg-card border border-border rounded-lg p-4 flex-1 min-w-0">
                       <FormattedMessageContent content={msg.content} />
 
-                      {/* Citation / source tags */}
+                      {/* Citation / source links - plain neutral links */}
                       {msg.sources && msg.sources.length > 0 && (
-                        <div className="mt-4 pt-3 border-t border-border/60">
-                          <div className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 flex items-center gap-1.5">
-                            <ExternalLink className="h-3 w-3 text-primary" />
-                            Sources ({msg.sources.length})
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
+                        <div className="mt-3 pt-3 border-t border-border text-xs text-muted-foreground space-y-1.5">
+                          <p className="font-medium text-foreground">Sources</p>
+                          <div className="flex flex-wrap gap-x-3 gap-y-1">
                             {msg.sources.map((src, sidx) => (
                               <a
                                 key={sidx}
@@ -455,9 +433,9 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title={src.title}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-accent border border-border text-[10px] font-bold text-foreground hover:text-primary hover:border-primary/40 transition-colors max-w-[280px] group"
+                                className="group inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors duration-120 max-w-[280px] rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                               >
-                                <ExternalLink className="h-3 w-3 text-primary opacity-60 group-hover:opacity-100 shrink-0" />
+                                <ExternalLink className="h-3 w-3 shrink-0 transition-transform duration-120 group-hover:translate-x-0.5" />
                                 <span className="truncate">{src.title}</span>
                               </a>
                             ))}
@@ -467,86 +445,65 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-accent border border-border rounded-2xl rounded-br-sm p-4 max-w-[85%]">
-                    <p className="text-sm text-foreground font-semibold leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                  <div className="bg-muted/60 border border-border rounded-lg p-3.5 max-w-[85%]">
+                    <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                   </div>
                 )}
-              </div>
+              </motion.div>
             ))}
 
             {messages.length <= 1 && !isLoading && (
-              <div className="pt-2 pb-4">
-                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2.5 flex items-center gap-1.5">
-                  <Lightbulb className="h-3 w-3 text-primary" />
-                  <span>Recommended Strategic Questions</span>
+              <div className="pt-2 pb-2">
+                <p className="text-xs font-medium text-muted-foreground mb-2">
+                  Suggested questions
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {[
-                    {
-                      tag: "PRICING",
-                      icon: TrendingUp,
-                      text: `How should we position our pricing against our competitors?`
-                    },
-                    {
-                      tag: "THREATS",
-                      icon: ShieldAlert,
-                      text: `What are the top vulnerabilities in our competitors' positioning?`
-                    },
-                    {
-                      tag: "WHITESPACE",
-                      icon: Target,
-                      text: `Where is the biggest whitespace opportunity for ${report.businessName}?`
-                    },
-                    {
-                      tag: "PITCH",
-                      icon: PenTool,
-                      text: `Draft a 1-paragraph elevator pitch that differentiates us.`
-                    }
-                  ].map((item, pidx) => {
-                    const ItemIcon = item.icon
-                    return (
-                      <button
-                        key={pidx}
-                        type="button"
-                        onClick={() => {
-                          setInput(item.text)
-                          setTimeout(() => inputRef.current?.focus(), 50)
-                        }}
-                        className="p-3 rounded-xl border border-border bg-card hover:bg-accent/70 hover:border-primary/40 text-left text-xs font-semibold text-foreground transition-all cursor-pointer shadow-sm group flex flex-col justify-between gap-2"
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="text-[7.5px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-accent border border-border text-muted-foreground group-hover:text-primary">
-                            {item.tag}
-                          </span>
-                          <ItemIcon className="h-3.5 w-3.5 text-primary opacity-60 group-hover:opacity-100 group-hover:scale-110 transition-all" />
-                        </div>
-                        <div className="flex items-start gap-1.5">
-                          <span className="leading-snug">{item.text}</span>
-                        </div>
-                      </button>
-                    )
-                  })}
+                    "How should we position our pricing against competitors?",
+                    "What are our competitors' main weaknesses?",
+                    `Where is the clearest market gap for ${report.businessName}?`,
+                    "Draft a short pitch differentiating our offer."
+                  ].map((qText, qIdx) => (
+                    <button
+                      key={qIdx}
+                      type="button"
+                      onClick={() => {
+                        setInput(qText)
+                        setTimeout(() => inputRef.current?.focus(), 50)
+                      }}
+                      className="group p-3 rounded-lg border border-border bg-card hover:bg-muted/50 hover:border-foreground/20 text-left text-xs text-foreground transition-all duration-120 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <span className="group-hover:text-primary transition-colors">{qText}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
 
             {isLoading && (
-              <div className="flex items-start gap-3">
-                <div className="h-7 w-7 rounded-full border border-primary/30 bg-primary/10 text-primary font-serif-header font-black text-xs flex items-center justify-center shrink-0 mt-1">
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
+                className="flex items-start gap-3"
+              >
+                <div className="h-7 w-7 rounded-full border border-border bg-muted text-foreground text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
                   {report.businessName[0]?.toUpperCase() || "A"}
                 </div>
-                <div className="bg-card border border-primary/20 rounded-2xl rounded-tl-sm p-5 shadow-sm">
-                  <div className="text-primary font-mono text-xs font-bold animate-pulse flex items-center gap-1.5">
-                    <span className="text-sm font-black">&gt;_</span>
-                    <span>Advisor is analyzing live search signals &amp; audit matrix...</span>
+                <div className="bg-card border border-border rounded-lg px-4 py-3 text-xs text-muted-foreground flex items-center gap-2.5">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:300ms]" />
                   </div>
+                  <span>Advisor is analyzing...</span>
                 </div>
-              </div>
+              </motion.div>
             )}
 
             {error && (
               <div className="flex justify-center my-2">
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold px-4 py-2 rounded-lg">
+                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs px-3 py-2 rounded-md">
                   {error}
                 </div>
               </div>
@@ -556,32 +513,35 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
           </div>
         </div>
 
-        {/* Input Area — fixed at the bottom of the section */}
-        <div className="shrink-0 border-t border-border bg-card p-4">
-          <form onSubmit={handleSubmit} className="max-w-3xl mx-auto relative flex items-center">
-            <input
+        {/* Input Area */}
+        <div className="shrink-0 border-t border-border bg-card p-3 sm:p-4">
+          <form onSubmit={handleSubmit} className="max-w-3xl mx-auto relative flex items-end">
+            <textarea
               ref={inputRef}
-              type="text"
+              rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={`Ask strategy for ${report.businessName}...`}
-              className="w-full bg-input border border-border text-foreground text-sm font-medium rounded-lg p-3 pr-12 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-muted-foreground"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSubmit(e)
+                }
+              }}
+              placeholder={`Ask a question about ${report.businessName}...`}
+              className="w-full bg-background border border-border text-foreground text-sm rounded-md px-3 py-2.5 pr-10 focus:outline-none focus:ring-1 focus:ring-ring transition-colors placeholder:text-muted-foreground resize-none leading-relaxed min-h-[42px] max-h-32 disabled:opacity-50"
               disabled={isLoading}
             />
             <button
               type="submit"
               disabled={isLoading || !input.trim()}
-              className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 bg-primary text-primary-foreground rounded-md flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-opacity"
+              className="group absolute right-2 bottom-2.5 h-7 w-7 bg-primary text-primary-foreground rounded flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all duration-120 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shadow-2xs"
+              aria-label="Send message"
             >
-              <Send className="h-4 w-4 ml-0.5" />
+              {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5 transition-transform duration-120 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />}
             </button>
           </form>
-          <p className="max-w-3xl mx-auto mt-2 text-[9px] font-bold uppercase tracking-widest text-muted-foreground/70 text-center flex items-center justify-center gap-1.5">
-            <ShieldCheck className="h-3 w-3 text-primary" />
-            <span>
-              Grounded in the {report.competitors.length}-competitor audit dossier
-              {selfComp ? ` for ${selfComp.name}` : ""} + live search
-            </span>
+          <p className="max-w-3xl mx-auto mt-2 text-[11px] text-muted-foreground text-center">
+            Grounded in the {report.competitors.length}-competitor audit report.
           </p>
         </div>
       </section>
