@@ -39,64 +39,70 @@
   --font-serif: var(--font-fraunces), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Warm Kraft Paper & Ivory Color Scheme */
-  --background: oklch(0.97 0.015 80); /* Warm Cream Album Paper */
-  --foreground: oklch(0.20 0.02 70);   /* Ink Black / Deep Charcoal */
+  /* Warm Studio Bone & Espresso Architectural Light Mode */
+  --background: #F6F2EB;
+  --foreground: #14110F;
   
-  --card: oklch(1.0 0.005 80);        /* Pure Card-stock White */
-  --card-foreground: oklch(0.20 0.02 70);
+  --card: #FCF9F4;
+  --card-foreground: #14110F;
   
-  --popover: oklch(0.98 0.01 80);
-  --popover-foreground: oklch(0.20 0.02 70);
+  --popover: #FCF9F4;
+  --popover-foreground: #14110F;
   
-  --primary: oklch(0.55 0.14 45);     /* Terracotta Red Ink */
-  --primary-foreground: oklch(0.98 0.01 80);
+  --primary: #D95D39;     /* Burnt Terracotta */
+  --primary-foreground: #FCF9F4;
   
-  --secondary: oklch(0.92 0.02 85);   /* Kraft Cardboard Buff */
-  --secondary-foreground: oklch(0.30 0.02 70);
+  --secondary: #EBE4D8;   /* Warm Limestone */
+  --secondary-foreground: #2A231E;
   
-  --muted: oklch(0.94 0.015 80);      /* Soft Gray Paper Fiber */
-  --muted-foreground: oklch(0.48 0.02 80);
+  --muted: #EFE9DF;
+  --muted-foreground: #6E655D;
   
-  --accent: oklch(0.90 0.03 90);      /* Natural Manilla Folder */
-  --accent-foreground: oklch(0.25 0.02 75);
+  --accent: #EFE9DF;      /* Warm Limestone Hover Surface */
+  --accent-foreground: #14110F;
   
-  --destructive: oklch(0.52 0.18 28);
+  --destructive: #C83E2B;
   
-  --border: oklch(0.80 0.03 80);      /* Pressed crease border */
-  --input: oklch(0.94 0.02 80);
-  --ring: oklch(0.55 0.14 45 / 0.3);
-  --radius: 0.35rem;                  /* Die-cut slightly rounded corners */
+  --border: #DDD4C6;
+  --input: #EFE9DF;
+  --ring: rgba(217, 93, 57, 0.35);
+  --radius: 0.5rem;
 }
 
 .dark {
-  /* Charcoal construction paper & Natural Sand Cardboard */
-  --background: oklch(0.18 0.008 80); /* Charcoal Construction Paper */
-  --foreground: oklch(0.92 0.01 85);  /* Chalk White */
+  /* Matte Espresso-Charcoal & Warm Bone-Ivory Architectural Dark Mode */
+  --background: #14110F;
+  --foreground: #F5EFE6;
   
-  --card: oklch(0.23 0.01 80);        /* Dark Grey Cardboard Sheet */
-  --card-foreground: oklch(0.92 0.01 85);
+  --card: #1C1714;
+  --card-foreground: #F5EFE6;
   
-  --popover: oklch(0.23 0.01 80);
-  --popover-foreground: oklch(0.92 0.01 85);
+  --popover: #1C1714;
+  --popover-foreground: #F5EFE6;
   
-  --primary: oklch(0.82 0.09 90);     /* Natural Manila Straw / Ochre */
-  --primary-foreground: oklch(0.18 0.008 80);
+  --primary: #D95D39;     /* Burnt Terracotta */
+  --primary-foreground: #FAF6F0;
   
-  --secondary: oklch(0.27 0.01 80);
-  --secondary-foreground: oklch(0.92 0.01 85);
+  --secondary: #26201B;   /* Smoked Umber */
+  --secondary-foreground: #F5EFE6;
   
-  --muted: oklch(0.26 0.008 80);
-  --muted-foreground: oklch(0.65 0.01 85);
+  --muted: #221C18;
+  --muted-foreground: #A09588;
   
-  --accent: oklch(0.28 0.015 80);
-  --accent-foreground: oklch(0.92 0.01 85);
+  --accent: #2A231E;      /* Smoked Umber Hover Surface */
+  --accent-foreground: #F5EFE6;
   
-  --destructive: oklch(0.58 0.18 28);
+  --destructive: #D94E3B;
   
-  --border: oklch(0.35 0.01 80);      /* creased line */
-  --input: oklch(0.25 0.01 80);
-  --ring: oklch(0.82 0.09 90);
+  --border: #2E2722;
+  --input: #221C18;
+  --ring: rgba(217, 93, 57, 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 @layer base {

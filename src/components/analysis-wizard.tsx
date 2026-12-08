@@ -1277,7 +1277,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                   onClick={runGroundingDiscovery}
                   className="group cursor-pointer active:scale-[0.98] transition-all duration-120"
                 >
-                  <span>Search competitors</span>
+                  <span className="whitespace-nowrap">Search competitors</span>
                   <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
                 </Button>
               )

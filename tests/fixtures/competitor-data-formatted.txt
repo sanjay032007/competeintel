@@ -1,0 +1,40 @@
+RESOLVED BUSINESS PROFILE:
+- Business Name: ApexHealth Intelligence
+- Website: https://apexhealth.ai
+- Description: Enterprise clinical decision intelligence and workflow automation
+- Location/Service Area: Boston, MA
+- Operational Scale: startup
+- Schema Type: scraped
+
+EXTRACTED COMPETITOR AUDIT MATRIX:
+[TARGET BUSINESS: ApexHealth Intelligence]
+- Domain: apexhealth.ai
+- Audit Status: VERIFIED / FULLY POPULATED DATA
+- Product Summary: AI-powered clinical decision intelligence platform for acute care workflows.
+- Pricing: $2,500/hospital bed/year enterprise contract
+- Positioning: High-accuracy acute care intelligence
+- Team Signal: Founded by clinical intensivists and MIT researchers
+- Category: Healthcare AI
+- Key Features: Real-time clinical triage assistant, EHR bidirectional integration, Predictive sepsis alerts
+
+[COMPETITOR #1: HealthBridge Analytics]
+- Domain: healthbridge.io
+- Audit Status: THIN DATA / LIMITED AUDIT DATA (Website scraped successfully, but published pricing/features are largely empty, unlisted, or restricted)
+- Note: Limited audit data was extracted for this competitor. You must explicitly acknowledge that direct audit data is limited rather than guessing or inventing specific pricing, menu items, dishes, or product features. If discussing this competitor, clearly state that audit data is limited, or explicitly cite general web research if general public knowledge is referenced.
+- Product Summary: Healthcare analytics consultancy and dashboard tools.
+- Pricing: Not publicly listed
+- Positioning: Strategic health data consulting
+
+[COMPETITOR #2: MediCrawl Telehealth]
+- Domain: medicrawl-telehealth-broken.com
+- Audit Status: INSUFFICIENT DATA / WEBSITE UNREACHABLE (Website unreachable (HTTP 503 Service Unavailable))
+- Note: This website could not be scraped. Explicitly state that website data is unavailable due to an unreachable domain rather than guessing or fabricating specific pricing, features, or positioning.
+
+[COMPETITOR #3: CareFlow Enterprise]
+- Domain: careflow.com
+- Audit Status: VERIFIED / FULLY POPULATED DATA
+- Product Summary: Enterprise clinical collaboration and nursing scheduling system.
+- Pricing: $45/nurse/month billed annually
+- Positioning: Leading nurse staffing and operational efficiency suite
+- Team Signal: Series B funded ($35M raised), 120 employees
+- Key Features: Automated nurse shift scheduling, Secure HIPAA messaging, Credential tracking

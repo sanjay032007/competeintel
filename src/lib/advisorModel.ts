@@ -1,18 +1,21 @@
-import { searchWeb, SearchSource } from "@/lib/tavilySearch";
-import { getGroundedContext } from "@/lib/geminiSearch";
+import { z } from "zod";
+import { searchWeb, type SearchSource } from "./tavilySearch";
+import { getGroundedContext } from "./geminiSearch";
+import { createNebiusChatCompletion, stripReasoning, type NebiusMessage } from "./nebius";
+import { getModelsForRole, getToolCallMode } from "./nebiusConfig";
 
 export interface AdvisorResponse {
   answer: string;
   sources: SearchSource[];
 }
 
-interface AuditedCompanyMeta {
+export interface AuditedCompanyMeta {
   name: string;
   status: "verified" | "thin" | "unreachable";
   details?: string;
 }
 
-function parseAuditedCompanies(competitorData?: string, explicitAudited?: string[]): AuditedCompanyMeta[] {
+export function parseAuditedCompanies(competitorData?: string, explicitAudited?: string[]): AuditedCompanyMeta[] {
   const list: AuditedCompanyMeta[] = [];
   const nameSet = new Set<string>();
 
@@ -68,7 +71,7 @@ function parseAuditedCompanies(competitorData?: string, explicitAudited?: string
   return list;
 }
 
-function checkQuestionCompanyMatch(userQuestion: string, companies: AuditedCompanyMeta[]) {
+export function checkQuestionCompanyMatch(userQuestion: string, companies: AuditedCompanyMeta[]) {
   const lowerQuestion = userQuestion.toLowerCase();
 
   const matchedCompanies = companies.filter((comp) => {
@@ -111,7 +114,7 @@ function checkQuestionCompanyMatch(userQuestion: string, companies: AuditedCompa
     candidateNames.add(val);
   }
 
-  // 4. Single capitalized brand words following comparison contexts (e.g. and Suki AI or vs Suki or from Cava)
+  // 4. Single capitalized brand words following comparison contexts
   const singleNounRegex = /(?:and|or|vs|versus|from)\s+([A-Z][A-Za-z0-9]+)\b/g;
   const singleNounMatches = userQuestion.matchAll(singleNounRegex);
   for (const m of singleNounMatches) {
@@ -141,6 +144,25 @@ function checkQuestionCompanyMatch(userQuestion: string, companies: AuditedCompa
   };
 }
 
+// Zod schemas for JSON-action tool calling mode
+const JsonCallToolSchema = z.object({
+  action: z.literal("call_tool"),
+  tool_name: z.enum(["search_web", "deep_search"]),
+  parameters: z.object({
+    query: z.string().min(1),
+  }),
+});
+
+const JsonFinalAnswerSchema = z.object({
+  action: z.literal("final_answer"),
+  answer: z.string().min(1),
+});
+
+const JsonActionSchema = z.discriminatedUnion("action", [
+  JsonCallToolSchema,
+  JsonFinalAnswerSchema,
+]);
+
 export async function getAdvisorResponse(
   userQuestion: string,
   competitorDataOrGrounded?: string | { text: string; sources: SearchSource[] },
@@ -148,12 +170,7 @@ export async function getAdvisorResponse(
   explicitAuditedCompaniesOrRetry?: string[] | string,
   retryInstruction?: string
 ): Promise<AdvisorResponse> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("GROQ_API_KEY is not configured properly");
-  }
-
-  // Normalize parameters to support both signatures and optional retryInstruction
+  // Normalize parameters
   let competitorData: string | undefined = undefined;
   let auditedCompaniesList: string[] | undefined = undefined;
   let initialGrounded: { text: string; sources: SearchSource[] } | undefined = undefined;
@@ -194,7 +211,9 @@ export async function getAdvisorResponse(
     }
   }
 
-  const systemPrompt = `You are a startup strategy advisor embedded in CompeteIntel. You always have a fully resolved business profile and competitor audit context available in the context block below. Answer the user's strategy and scaling questions directly and specifically using this resolved business context, competitor data, and your search tools. Never ask the user for their business name, URL, location, or basic information that the audit has already collected. Ground your advice in real examples from the context where possible. Do not invent facts not present in the context — if unsure, say so.
+  const toolCallMode = getToolCallMode();
+
+  let systemPrompt = `You are a startup strategy advisor embedded in CompeteIntel. You always have a fully resolved business profile and competitor audit context available in the context block below. Answer the user's strategy and scaling questions directly and specifically using this resolved business context, competitor data, and your search tools. Never ask the user for their business name, URL, location, or basic information that the audit has already collected. Ground your advice in real examples from the context where possible. Do not invent facts not present in the context — if unsure, say so.
 
 RESPONSE STYLE & CONCISENESS:
 Keep responses focused and actionable. Lead with a direct, one-paragraph recommendation before any supporting detail. Use at most one comparison table OR one set of strategic options per response, not both. Avoid presenting 3+ alternative strategies unless the user specifically asks for multiple options — give your single best recommendation by default, and mention alternatives only briefly. Do not repeat the same disclaimer or data points in multiple sections of the same response.
@@ -210,6 +229,15 @@ CRITICAL RULES ON AUDITED, THIN, AND UNVERIFIED DATA:
 2. THIN DATA (LIMITED AUDIT DATA): When a competitor scraped successfully but returned thin or empty fields (e.g. pricing, dishes, or key features show 'Not publicly listed' or empty), treat this with the same strict hedging as unreachable sites. You MUST NOT invent, guess, or hallucinate specific menu items, dish names, pricing numbers, or proprietary features for that competitor. You must explicitly state upfront that your direct audit data for that competitor is limited because those details were not publicly listed on their website. If you reference general market knowledge or web search context for them, you MUST explicitly label it: 'Based on general web research...' or 'While our audit data on their specific menu is limited, general market research indicates...'. NEVER present unverified specifics as grounded audit findings.
 3. UNREACHABLE SITES (INSUFFICIENT DATA): If a competitor's website was unreachable, explicitly state that website data is unavailable. Never guess or fabricate specific pricing, features, or positioning.
 4. UNVERIFIED COMPANIES (NOT IN AUDIT): For companies not in the audit at all, you must clearly state that they were not part of the audit, and label any insights as general market information.`;
+
+  if (toolCallMode === "json") {
+    systemPrompt += `\n\nTOOL CALLING IN JSON ACTION MODE:
+You do not have native tool calling available in this mode. Whenever you need live market data or verification, output a SINGLE JSON object with the following schema and NO OTHER TEXT:
+{"action": "call_tool", "tool_name": "search_web" | "deep_search", "parameters": {"query": "<search query string>"}}
+
+When you have obtained sufficient context or already have sufficient audit data to deliver your final recommendation, output a SINGLE JSON object with:
+{"action": "final_answer", "answer": "<your complete strategic advisory response formatted in markdown>"}`;
+  }
 
   const auditedCompanies = parseAuditedCompanies(competitorData, auditedCompaniesList);
   const auditVerification = checkQuestionCompanyMatch(userQuestion, auditedCompanies);
@@ -271,7 +299,7 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
     userMessage += `\n\n--- REVISION INSTRUCTION FROM VERIFIER AGENT ---\n${actualRetryInstruction}\nPlease provide a revised answer directly addressing the user's question while fully complying with these instructions.`;
   }
 
-  const tools = [
+  const nativeTools = [
     {
       type: "function",
       function: {
@@ -308,15 +336,7 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
     }
   ];
 
-  // Qwen is the default search agent as requested
-  const models = [
-    "gpt-6-astra",
-    "qwen/qwen3.8-27b",
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
-    "groq/compound-mini",
-    "qwen/qwen3.6-27b",
-  ];
+  const models = getModelsForRole("advisor");
 
   const collectedSources: SearchSource[] = [];
   if (initialGrounded?.sources) {
@@ -327,139 +347,203 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
 
   for (const model of models) {
     try {
-      const messages: any[] = [
+      const messages: NebiusMessage[] = [
         { role: "system", content: systemPrompt },
         { role: "user", content: userMessage },
       ];
 
       const maxTurns = 4;
       for (let turn = 0; turn < maxTurns; turn++) {
-        let baseURL = "https://api.groq.com/openai/v1/chat/completions";
-        let currentApiKey = apiKey;
-        
-        if (model === "gpt-6-astra") {
-          baseURL = "https://api.experientiallabs.ai/v1/chat/completions";
-          currentApiKey = process.env.EXPLABS_API_KEY || "";
-        }
-
-        const response = await fetch(baseURL, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${currentApiKey}`,
-            "Content-Type": "application/json",
-          },
-          signal: AbortSignal.timeout(30000),
-          body: JSON.stringify({
+        if (toolCallMode === "json") {
+          // --- JSON-Action Tool Calling Mode ---
+          const chatRes = await createNebiusChatCompletion({
             model,
-            temperature: 0.4,
+            role: "advisor",
             messages,
-            tools,
-            tool_choice: "auto",
-          }),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          console.warn(`Groq model ${model} failed on turn ${turn}:`, errorData);
-          lastError = errorData;
-          break; // Try next model in fallback list
-        }
-
-        const data = await response.json();
-        const choice = data.choices?.[0];
-        const message = choice?.message;
-
-        if (!message) {
-          break;
-        }
-
-        // Handle tool calls
-        if (message.tool_calls && message.tool_calls.length > 0) {
-          messages.push({
-            role: "assistant",
-            content: message.content || null,
-            tool_calls: message.tool_calls
+            temperature: 0.4,
+            timeoutMs: 30000,
           });
 
-          for (const toolCall of message.tool_calls) {
-            const fnName = toolCall.function?.name;
-            let query = userQuestion;
-            try {
-              const parsed = JSON.parse(toolCall.function?.arguments || "{}");
-              if (parsed.query && typeof parsed.query === "string") {
-                query = parsed.query.trim();
-              }
-            } catch {
-              const match = toolCall.function?.arguments?.match(/"query":\s*"([^"]+)"/);
-              if (match && match[1]) {
-                query = match[1];
-              }
+          const rawContent = chatRes.content.trim();
+
+          // Try parsing JSON action from content
+          let parsedAction: z.infer<typeof JsonActionSchema> | null = null;
+          try {
+            // Strip code block fences if present
+            const codeBlockMatch = rawContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+            const jsonText = codeBlockMatch ? codeBlockMatch[1] : rawContent;
+            const parsed = JSON.parse(jsonText);
+            const validated = JsonActionSchema.safeParse(parsed);
+            if (validated.success) {
+              parsedAction = validated.data;
             }
-
-            let toolOutput = "";
-
-            if (fnName === "search_web") {
-              console.log(`[Advisor Agent] (${model}) Executing search_web (Tavily): "${query}"`);
-              try {
-                const searchRes = await searchWeb(query);
-                toolOutput = searchRes.text;
-                if (searchRes.sources && searchRes.sources.length > 0) {
-                  collectedSources.push(...searchRes.sources);
-                }
-              } catch (searchErr: any) {
-                console.warn("[Advisor Agent] search_web error:", searchErr?.message || searchErr);
-                toolOutput = `search_web unavailable (${searchErr?.message || "error"}), consider calling deep_search or proceeding with audit data.`;
-              }
-            } else if (fnName === "deep_search") {
-              console.log(`[Advisor Agent] (${model}) Escalating to deep_search (Gemini): "${query}"`);
-              try {
-                const deepRes = await getGroundedContext(query);
-                toolOutput = deepRes.text;
-                if (deepRes.sources && deepRes.sources.length > 0) {
-                  collectedSources.push(...deepRes.sources);
-                }
-              } catch (deepErr: any) {
-                console.warn("[Advisor Agent] deep_search quota/availability error:", deepErr?.message || deepErr);
-                // Return friendly message to model without failing request
-                toolOutput = "deep_search unavailable, proceed with search_web results only";
-              }
-            } else {
-              toolOutput = "Unknown tool requested.";
-            }
-
-            messages.push({
-              role: "tool",
-              tool_call_id: toolCall.id,
-              content: toolOutput
-            });
+          } catch {
+            // Not a JSON action
           }
 
-          continue; // Model processes the tool results in next turn
-        }
+          if (parsedAction) {
+            if (parsedAction.action === "final_answer") {
+              const uniqueSources = Array.from(
+                new Map(collectedSources.filter((s) => s.uri).map((s) => [s.uri, s])).values()
+              );
+              return {
+                answer: parsedAction.answer,
+                sources: uniqueSources,
+              };
+            }
 
-        // Final content returned
-        let content = message.content || "";
-        content = content.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+            if (parsedAction.action === "call_tool") {
+              const fnName = parsedAction.tool_name;
+              const query = parsedAction.parameters.query;
+              let toolOutput = "";
 
-        if (content) {
-          console.log(`[Advisor Agent] Model ${model} successfully answered with ${collectedSources.length} sources`);
-          const uniqueSources = Array.from(
-            new Map(collectedSources.filter((s) => s.uri).map((s) => [s.uri, s])).values()
-          );
+              if (fnName === "search_web") {
+                console.log(`[Advisor Agent JSON] (${model}) Executing search_web (Tavily): "${query}"`);
+                try {
+                  const searchRes = await searchWeb(query);
+                  toolOutput = searchRes.text;
+                  if (searchRes.sources && searchRes.sources.length > 0) {
+                    collectedSources.push(...searchRes.sources);
+                  }
+                } catch (searchErr: any) {
+                  console.warn("[Advisor Agent JSON] search_web error:", searchErr?.message || searchErr);
+                  toolOutput = `search_web unavailable (${searchErr?.message || "error"}), consider calling deep_search or proceeding with audit data.`;
+                }
+              } else if (fnName === "deep_search") {
+                console.log(`[Advisor Agent JSON] (${model}) Escalating to deep_search (Gemini): "${query}"`);
+                try {
+                  const deepRes = await getGroundedContext(query);
+                  toolOutput = deepRes.text;
+                  if (deepRes.sources && deepRes.sources.length > 0) {
+                    collectedSources.push(...deepRes.sources);
+                  }
+                } catch (deepErr: any) {
+                  console.warn("[Advisor Agent JSON] deep_search quota/availability error:", deepErr?.message || deepErr);
+                  toolOutput = "deep_search unavailable, proceed with search_web results only";
+                }
+              }
 
-          return {
-            answer: content,
-            sources: uniqueSources
-          };
+              messages.push({
+                role: "assistant",
+                content: JSON.stringify(parsedAction),
+              });
+              messages.push({
+                role: "user",
+                content: `[TOOL RESULT (${fnName})]:\n${toolOutput}\n\nPlease proceed to either request another tool or output your final_answer JSON object.`,
+              });
+              continue;
+            }
+          }
+
+          // If content was not structured JSON, treat as final text response if substantive
+          if (rawContent) {
+            const uniqueSources = Array.from(
+              new Map(collectedSources.filter((s) => s.uri).map((s) => [s.uri, s])).values()
+            );
+            return {
+              answer: rawContent,
+              sources: uniqueSources,
+            };
+          }
+
+          break;
+        } else {
+          // --- Native Tool Calling Mode ---
+          const chatRes = await createNebiusChatCompletion({
+            model,
+            role: "advisor",
+            messages,
+            temperature: 0.4,
+            tools: nativeTools,
+            tool_choice: "auto",
+            timeoutMs: 30000,
+          });
+
+          // Handle tool calls
+          if (chatRes.tool_calls && chatRes.tool_calls.length > 0) {
+            messages.push({
+              role: "assistant",
+              content: chatRes.content || null,
+              tool_calls: chatRes.tool_calls,
+            });
+
+            for (const toolCall of chatRes.tool_calls) {
+              const fnName = toolCall.function?.name;
+              let query = userQuestion;
+              try {
+                const parsed = JSON.parse(toolCall.function?.arguments || "{}");
+                if (parsed.query && typeof parsed.query === "string") {
+                  query = parsed.query.trim();
+                }
+              } catch {
+                const match = toolCall.function?.arguments?.match(/"query":\s*"([^"]+)"/);
+                if (match && match[1]) {
+                  query = match[1];
+                }
+              }
+
+              let toolOutput = "";
+
+              if (fnName === "search_web") {
+                console.log(`[Advisor Agent Native] (${model}) Executing search_web (Tavily): "${query}"`);
+                try {
+                  const searchRes = await searchWeb(query);
+                  toolOutput = searchRes.text;
+                  if (searchRes.sources && searchRes.sources.length > 0) {
+                    collectedSources.push(...searchRes.sources);
+                  }
+                } catch (searchErr: any) {
+                  console.warn("[Advisor Agent Native] search_web error:", searchErr?.message || searchErr);
+                  toolOutput = `search_web unavailable (${searchErr?.message || "error"}), consider calling deep_search or proceeding with audit data.`;
+                }
+              } else if (fnName === "deep_search") {
+                console.log(`[Advisor Agent Native] (${model}) Escalating to deep_search (Gemini): "${query}"`);
+                try {
+                  const deepRes = await getGroundedContext(query);
+                  toolOutput = deepRes.text;
+                  if (deepRes.sources && deepRes.sources.length > 0) {
+                    collectedSources.push(...deepRes.sources);
+                  }
+                } catch (deepErr: any) {
+                  console.warn("[Advisor Agent Native] deep_search quota/availability error:", deepErr?.message || deepErr);
+                  toolOutput = "deep_search unavailable, proceed with search_web results only";
+                }
+              } else {
+                toolOutput = "Unknown tool requested.";
+              }
+
+              messages.push({
+                role: "tool",
+                tool_call_id: toolCall.id,
+                content: toolOutput,
+              });
+            }
+
+            continue; // Model processes the tool results in next turn
+          }
+
+          // Final content returned
+          const content = chatRes.content;
+          if (content) {
+            console.log(`[Advisor Agent] Model ${model} successfully answered with ${collectedSources.length} sources`);
+            const uniqueSources = Array.from(
+              new Map(collectedSources.filter((s) => s.uri).map((s) => [s.uri, s])).values()
+            );
+
+            return {
+              answer: content,
+              sources: uniqueSources,
+            };
+          }
         }
       }
-    } catch (err) {
-      console.warn(`Network/Fetch error with model ${model}:`, err);
+    } catch (err: any) {
+      console.warn(`[Advisor Agent] Error with Nebius model ${model}:`, err?.message || err);
       lastError = err;
     }
   }
 
-  // Seamless failover to Gemini if all Groq models fail or exhaust quota
+  // Seamless failover to Gemini if all Nebius models fail or exhaust quota
   const geminiApiKey = process.env.GEMINI_API_KEY;
   if (geminiApiKey) {
     try {
@@ -479,8 +563,8 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
       });
       if (geminiRes.text) {
         return {
-          answer: geminiRes.text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim(),
-          sources: tavilyFallback.sources || []
+          answer: stripReasoning(geminiRes.text),
+          sources: tavilyFallback.sources || [],
         };
       }
     } catch (geminiErr: any) {
@@ -489,7 +573,7 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
   }
 
   console.error("All Advisor models failed. Last error:", lastError);
-  throw new Error("Failed to get response from Advisor model");
+  throw new Error("Failed to get response from Advisor model: " + (lastError?.message || "Unknown error"));
 }
 
 export interface VerificationResult {
@@ -499,17 +583,26 @@ export interface VerificationResult {
 
 /**
  * Verifier Agent running as a post-processing check on draft advisor responses.
- * Uses a fast Groq model (openai/gpt-oss-20b) to verify that specific facts
+ * Uses configured Nebius verifier models (VERIFIER_MODEL) to verify that specific facts
  * (prices, features, menu items, stats) about thin-data, unreachable, or un-audited
  * companies are clearly labeled as general/unverified information.
+ *
+ * Implements strict fail-open behavior: defaults to passed: true if verification times out or fails.
  */
 export async function verifyResponse(
   draftAnswer: string,
   competitorData?: string,
   auditedCompanies?: string[]
 ): Promise<VerificationResult> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey || !draftAnswer) {
+  if (!draftAnswer) {
+    return { passed: true, issues: [] };
+  }
+
+  let checkerModels: string[] = [];
+  try {
+    checkerModels = getModelsForRole("verifier");
+  } catch (err: any) {
+    console.warn("[Verifier Agent] Verifier models unconfigured, failing open:", err?.message || err);
     return { passed: true, issues: [] };
   }
 
@@ -543,46 +636,21 @@ DRAFT RESPONSE TO VERIFY:
 ${draftAnswer}
 """`;
 
-  const checkerModels = [
-    "gpt-6-astra",
-    "openai/gpt-oss-20b",
-    "qwen/qwen3.8-27b",
-    "openai/gpt-oss-120b",
-  ];
-
   for (const model of checkerModels) {
     try {
-      let baseURL = "https://api.groq.com/openai/v1/chat/completions";
-      let currentApiKey = apiKey;
-      if (model === "gpt-6-astra") {
-        baseURL = "https://api.experientiallabs.ai/v1/chat/completions";
-        currentApiKey = process.env.EXPLABS_API_KEY || "";
-      }
-
-      const res = await fetch(baseURL, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${currentApiKey}`,
-          "Content-Type": "application/json",
-        },
-        signal: AbortSignal.timeout(12000),
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: verifierSystemPrompt },
-            { role: "user", content: userContent },
-          ],
-        }),
+      const res = await createNebiusChatCompletion({
+        model,
+        role: "verifier",
+        temperature: 0.1,
+        response_format: { type: "json_object" },
+        timeoutMs: 12000,
+        messages: [
+          { role: "system", content: verifierSystemPrompt },
+          { role: "user", content: userContent },
+        ],
       });
 
-      if (!res.ok) {
-        continue;
-      }
-
-      const data = await res.json();
-      const rawContent = data.choices?.[0]?.message?.content || "";
+      const rawContent = res.content;
       const parsed = JSON.parse(rawContent);
       if (typeof parsed.passed === "boolean" && Array.isArray(parsed.issues)) {
         return {
@@ -590,7 +658,8 @@ ${draftAnswer}
           issues: parsed.issues.map((i: any) => String(i)),
         };
       }
-    } catch {
+    } catch (err: any) {
+      console.warn(`[Verifier Agent] Model ${model} failed check:`, err?.message || err);
       continue;
     }
   }

@@ -37,12 +37,10 @@ export default function Navbar() {
 
   const { user, isLoading, logout } = useAuth()
 
-  // Initialize theme
+  // Initialize theme (defaults to Matte Warm Dark unless user explicitly chose light)
   useEffect(() => {
-    const isDark =
-      document.documentElement.classList.contains("dark") ||
-      localStorage.getItem("theme") === "dark" ||
-      (!("theme" in localStorage) && window.matchMedia("(prefers-color-scheme: dark)").matches)
+    const savedTheme = localStorage.getItem("theme")
+    const isDark = savedTheme !== "light"
 
     if (isDark) {
       document.documentElement.classList.add("dark")
@@ -143,9 +141,9 @@ export default function Navbar() {
   const isLandingVisitor = !user && recentAudits.length === 0 && pathname === "/"
 
   return (
-    <header className="fixed top-3 sm:top-4 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none transition-all duration-200">
+    <header className="fixed top-0 pt-3 sm:pt-4 pb-2 inset-x-0 z-50 px-3 sm:px-6 bg-gradient-to-b from-background via-background/85 to-transparent pointer-events-none transition-all duration-200">
       <div className="w-full max-w-7xl xl:max-w-[1400px] mx-auto pointer-events-auto">
-        <div className="flex items-center justify-between h-12 px-3 sm:px-4 rounded-full bg-card/85 backdrop-blur-xl border border-border/80 shadow-xs shadow-black/5 dark:shadow-black/30 transition-all duration-200 gap-3">
+        <div className="flex items-center justify-between h-12 px-3 sm:px-4 rounded-full bg-card/95 backdrop-blur-xl border border-border/90 shadow-sm shadow-black/10 dark:shadow-black/40 transition-all duration-200 gap-3">
           {/* Left: Brand Identity & Breadcrumb */}
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <Link href="/" className="flex items-center gap-2 group cursor-pointer shrink-0 select-none">

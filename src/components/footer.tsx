@@ -199,8 +199,12 @@ export function Footer({ onStartAudit }: FooterProps) {
               <span>© {new Date().getFullYear()} CompeteIntel. Plain data from public web footprints.</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px]">
-                <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border">⌘K</kbd> to audit
+              <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px]">
+                <kbd className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted border border-border tracking-normal">
+                  <span>⌘</span>
+                  <span>K</span>
+                </kbd>
+                <span>to audit</span>
               </span>
               <span className="text-border">·</span>
               <span>No signup required</span>

@@ -1,0 +1,63 @@
+{
+  "id": "audit-test-fixture-001",
+  "businessName": "ApexHealth Intelligence",
+  "website": "https://apexhealth.ai",
+  "description": "Enterprise clinical decision intelligence and workflow automation",
+  "location": "Boston, MA",
+  "scale": "startup",
+  "schemaType": "scraped",
+  "createdAt": "2026-10-24T12:00:00.000Z",
+  "creditsUsed": 3,
+  "competitors": [
+    {
+      "name": "ApexHealth Intelligence",
+      "domain": "apexhealth.ai",
+      "isSelf": true,
+      "productSummary": "AI-powered clinical decision intelligence platform for acute care workflows.",
+      "pricing": "$2,500/hospital bed/year enterprise contract",
+      "keyFeatures": [
+        "Real-time clinical triage assistant",
+        "EHR bidirectional integration",
+        "Predictive sepsis alerts"
+      ],
+      "positioning": "High-accuracy acute care intelligence",
+      "teamSignal": "Founded by clinical intensivists and MIT researchers",
+      "category": "Healthcare AI",
+      "schemaType": "scraped"
+    },
+    {
+      "name": "HealthBridge Analytics",
+      "domain": "healthbridge.io",
+      "isSelf": false,
+      "thinData": true,
+      "productSummary": "Healthcare analytics consultancy and dashboard tools.",
+      "pricing": "Not publicly listed",
+      "keyFeatures": [],
+      "positioning": "Strategic health data consulting",
+      "schemaType": "scraped"
+    },
+    {
+      "name": "MediCrawl Telehealth",
+      "domain": "medicrawl-telehealth-broken.com",
+      "isSelf": false,
+      "insufficientData": true,
+      "reason": "Website unreachable (HTTP 503 Service Unavailable)",
+      "schemaType": "scraped"
+    },
+    {
+      "name": "CareFlow Enterprise",
+      "domain": "careflow.com",
+      "isSelf": false,
+      "productSummary": "Enterprise clinical collaboration and nursing scheduling system.",
+      "pricing": "$45/nurse/month billed annually",
+      "keyFeatures": [
+        "Automated nurse shift scheduling",
+        "Secure HIPAA messaging",
+        "Credential tracking"
+      ],
+      "positioning": "Leading nurse staffing and operational efficiency suite",
+      "teamSignal": "Series B funded ($35M raised), 120 employees",
+      "schemaType": "scraped"
+    }
+  ]
+}

@@ -40,7 +40,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full antialiased ${plusJakarta.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
+      className={`dark h-full antialiased ${plusJakarta.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-full flex flex-col font-sans">
         <AuthProvider>
