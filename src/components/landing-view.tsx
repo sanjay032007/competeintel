@@ -300,8 +300,9 @@ export default function LandingView({ onStartAudit }: LandingViewProps) {
             CIRCULAR ORBITAL CARD STORY STAGE (Scroll-Driven Circle Arc)
             ============================================================ */}
         <section
+          id="workflow"
           ref={orbitStageRef}
-          className="relative w-full h-[260vh]"
+          className="relative w-full h-[260vh] scroll-mt-16"
         >
           <div className="sticky top-16 h-[calc(100vh-4rem)] w-full flex items-end justify-center pb-8 sm:pb-12 overflow-hidden">
             {/* Orbiting Story Cards in the lower band so the 3D scene above is 100% unobstructed */}
@@ -685,9 +686,7 @@ export default function LandingView({ onStartAudit }: LandingViewProps) {
             </div>
           </div>
 
-          <div className="bg-background/80 backdrop-blur-md rounded-2xl border border-border/60 p-2">
-            <Footer onStartAudit={onStartAudit} />
-          </div>
+          <Footer onStartAudit={onStartAudit} />
         </motion.section>
       </div>
     </div>
