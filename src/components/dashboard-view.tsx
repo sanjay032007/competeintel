@@ -8,6 +8,7 @@ import { Plus, Search, ShieldCheck, CheckCircle2, MessageSquare, AlertCircle, Lo
 import { formatDate, formatDateTime } from "@/lib/utils"
 import { MOTION } from "@/lib/motion"
 import { Footer } from "@/components/footer"
+import { MemoryExplorer } from "@/components/memory-explorer"
 
 interface DisplayAuditReport extends AuditReport {
   runCount?: number
@@ -113,28 +114,7 @@ export default function DashboardView({
               <span>Sign in</span>
             </Button>
           </motion.div>
-        ) : (
-          <motion.div
-            initial={prefersReducedMotion ? undefined : { opacity: 0, y: 16 }}
-            whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3.5 rounded-lg border border-border bg-card text-xs gap-3 card-scroll-reveal"
-          >
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-foreground" />
-              <span>Free guest audit available.</span>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onStartAudit}
-              className="gap-1.5 shrink-0 hover:border-foreground/20 active:scale-[0.98] transition-all duration-[120ms]"
-            >
-              <span>Start free audit</span>
-            </Button>
-          </motion.div>
-        )
+        ) : null
       )}
 
       {/* Audit History section */}
@@ -315,6 +295,8 @@ export default function DashboardView({
         </div>
         )}
       </div>
+
+      <MemoryExplorer reports={reports} user={user} />
 
       <Footer onStartAudit={onStartAudit} />
     </div>

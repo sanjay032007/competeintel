@@ -13,12 +13,22 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
+import { useAuth } from "@/lib/authContext"
 import { MOTION } from "@/lib/motion"
+import {
+  AdvisorFeedbackBar,
+  type AdvisorDetectedChangePreview,
+  type AdvisorMemoryInfluence,
+} from "@/components/advisor-feedback-bar"
+import { RECENT_INFLUENCE_STORAGE_KEY } from "@/components/memory-explorer"
 
 interface Message {
   role: "user" | "advisor"
   content: string
+  question?: string
   sources?: { title: string; uri: string }[]
+  recalledMemories?: AdvisorMemoryInfluence[]
+  detectedChanges?: AdvisorDetectedChangePreview[]
 }
 
 function formatAuditContext(report: AuditReport): string {
@@ -150,6 +160,7 @@ function parseInlineBold(text: string) {
 }
 
 export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
+  const { user } = useAuth()
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -235,7 +246,13 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
       const res = await fetch("/api/advisor-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: userMsg, competitorData, auditedCompanies })
+        body: JSON.stringify({
+          question: userMsg,
+          competitorData,
+          auditedCompanies,
+          workspaceKey: report.businessName,
+          targetBusinessName: report.businessName,
+        })
       })
 
       if (!res.ok) {
@@ -244,12 +261,41 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
       }
 
       const data = await res.json()
+      const recalledMemories: AdvisorMemoryInfluence[] = Array.isArray(data.recalledMemories)
+        ? data.recalledMemories
+        : []
+      const detectedChanges: AdvisorDetectedChangePreview[] = Array.isArray(data.detectedChanges)
+        ? data.detectedChanges
+        : []
+
+      if (typeof window !== "undefined" && (recalledMemories.length > 0 || detectedChanges.length > 0)) {
+        try {
+          const prevRaw = localStorage.getItem(RECENT_INFLUENCE_STORAGE_KEY)
+          const prevList = prevRaw ? JSON.parse(prevRaw) : []
+          const nextList = [
+            {
+              userId: user?.id,
+              workspaceKey: report.businessName,
+              question: userMsg,
+              timestamp: new Date().toISOString(),
+              recalledMemories: recalledMemories.slice(0, 4),
+              detectedChanges: detectedChanges.slice(0, 4),
+            },
+            ...(Array.isArray(prevList) ? prevList : []),
+          ].slice(0, 12)
+          localStorage.setItem(RECENT_INFLUENCE_STORAGE_KEY, JSON.stringify(nextList))
+        } catch {}
+      }
+
       setMessages(prev => [
         ...prev,
         {
           role: "advisor",
           content: data.answer,
-          sources: data.sources
+          question: userMsg,
+          sources: data.sources,
+          recalledMemories,
+          detectedChanges,
         }
       ])
     } catch (err: any) {
@@ -420,6 +466,16 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                     </div>
                     <div className="bg-card border border-border rounded-lg p-4 flex-1 min-w-0">
                       <FormattedMessageContent content={msg.content} />
+
+                      {i > 0 && (
+                        <AdvisorFeedbackBar
+                          workspaceKey={report.businessName}
+                          question={msg.question}
+                          answer={msg.content}
+                          recalledMemories={msg.recalledMemories}
+                          detectedChanges={msg.detectedChanges}
+                        />
+                      )}
 
                       {/* Citation / source links - plain neutral links */}
                       {msg.sources && msg.sources.length > 0 && (

@@ -3,14 +3,70 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { generateContentWithModelFallback } from "@/lib/geminiFallback";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { retainCompetitorObservation, type ExtractedSchemaType } from "@/lib/hindsight/retain";
+import { resolveAuthorizedWorkspaceKey } from "@/lib/hindsight/client";
 import { z } from "zod";
 
 const ExtractSchema = z.object({
   domain: z.string().max(250).optional(),
   businessName: z.string().max(250).optional(),
+  workspaceKey: z.string().max(250).optional(),
+  targetBusinessName: z.string().max(250).optional(),
+  isSelf: z.boolean().optional(),
+  sourceUrls: z.array(z.string().max(1000)).max(20).optional(),
   schemaType: z.enum(["scraped", "local"]).optional().default("scraped"),
   scrapedContent: z.string().max(200000).optional(),
 });
+
+async function tryRetainCompetitorMemory(params: {
+  workspaceKey?: string;
+  targetBusinessName?: string;
+  competitorName: string;
+  domain?: string;
+  schemaType: ExtractedSchemaType;
+  isSelf?: boolean;
+  extracted: Record<string, any>;
+  scrapedContent: string;
+  sourceUrls?: string[];
+}) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user?.id) {
+      return; // Unauthenticated guest audits are not persisted to Hindsight
+    }
+
+    const resolvedWorkspace = await resolveAuthorizedWorkspaceKey({
+      userId: user.id,
+      appMetadata: user.app_metadata,
+      requestedWorkspaceKey: params.workspaceKey || params.targetBusinessName,
+      fallbackName: params.domain || params.competitorName,
+      supabase,
+    });
+
+    if (!resolvedWorkspace) {
+      return;
+    }
+
+    await retainCompetitorObservation({
+      userId: user.id,
+      workspaceKey: resolvedWorkspace,
+      targetBusinessName: params.targetBusinessName || params.workspaceKey,
+      competitorName: params.competitorName,
+      domain: params.domain,
+      schemaType: params.schemaType,
+      isSelf: params.isSelf,
+      extracted: params.extracted,
+      scrapedContent: params.scrapedContent,
+      sourceUrls: params.sourceUrls,
+    });
+  } catch (err) {
+    console.warn("[EXTRACT PIPELINE] Hindsight retention skipped safely:", err);
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,7 +89,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { domain, scrapedContent, schemaType, businessName } = parsed.data;
+    const {
+      domain,
+      scrapedContent,
+      schemaType,
+      businessName,
+      workspaceKey,
+      targetBusinessName,
+      isSelf,
+      sourceUrls,
+    } = parsed.data;
 
     if (!scrapedContent || typeof scrapedContent !== "string") {
       return NextResponse.json({
@@ -138,7 +203,19 @@ export async function POST(req: NextRequest) {
       });
 
       if (!response.text) throw new Error("Empty response from Gemini");
-      return NextResponse.json(JSON.parse(response.text));
+      const extractedLocal = JSON.parse(response.text);
+      await tryRetainCompetitorMemory({
+        workspaceKey,
+        targetBusinessName,
+        competitorName: businessName || domain || "Unknown Business",
+        domain,
+        schemaType: "local",
+        isSelf,
+        extracted: extractedLocal,
+        scrapedContent,
+        sourceUrls,
+      });
+      return NextResponse.json(extractedLocal);
     }
 
     // Default: Scraped schema
@@ -184,6 +261,18 @@ export async function POST(req: NextRequest) {
     if (!response.text) throw new Error("Empty response from Gemini");
     const extractedData = JSON.parse(response.text);
     console.log(`[EXTRACT PIPELINE RESULT] Domain: ${domain || businessName} | Result:`, JSON.stringify(extractedData));
+
+    await tryRetainCompetitorMemory({
+      workspaceKey,
+      targetBusinessName,
+      competitorName: businessName || domain || "Unknown Business",
+      domain,
+      schemaType: "scraped",
+      isSelf,
+      extracted: extractedData,
+      scrapedContent,
+      sourceUrls,
+    });
 
     return NextResponse.json(extractedData);
   } catch (error: any) {

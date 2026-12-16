@@ -168,7 +168,10 @@ export async function getAdvisorResponse(
   competitorDataOrGrounded?: string | { text: string; sources: SearchSource[] },
   competitorDataOrAudited?: string | string[],
   explicitAuditedCompaniesOrRetry?: string[] | string,
-  retryInstruction?: string
+  retryInstruction?: string,
+  historicalMemoryContext?: string,
+  detectedChangesContext?: string,
+  feedbackContext?: string
 ): Promise<AdvisorResponse> {
   // Normalize parameters
   let competitorData: string | undefined = undefined;
@@ -228,7 +231,9 @@ CRITICAL RULES ON AUDITED, THIN, AND UNVERIFIED DATA:
 1. FULLY VERIFIED AUDIT DATA: Use extracted audit facts to deliver grounded, precise recommendations.
 2. THIN DATA (LIMITED AUDIT DATA): When a competitor scraped successfully but returned thin or empty fields (e.g. pricing, dishes, or key features show 'Not publicly listed' or empty), treat this with the same strict hedging as unreachable sites. You MUST NOT invent, guess, or hallucinate specific menu items, dish names, pricing numbers, or proprietary features for that competitor. You must explicitly state upfront that your direct audit data for that competitor is limited because those details were not publicly listed on their website. If you reference general market knowledge or web search context for them, you MUST explicitly label it: 'Based on general web research...' or 'While our audit data on their specific menu is limited, general market research indicates...'. NEVER present unverified specifics as grounded audit findings.
 3. UNREACHABLE SITES (INSUFFICIENT DATA): If a competitor's website was unreachable, explicitly state that website data is unavailable. Never guess or fabricate specific pricing, features, or positioning.
-4. UNVERIFIED COMPANIES (NOT IN AUDIT): For companies not in the audit at all, you must clearly state that they were not part of the audit, and label any insights as general market information.`;
+4. UNVERIFIED COMPANIES (NOT IN AUDIT): For companies not in the audit at all, you must clearly state that they were not part of the audit, and label any insights as general market information.
+5. HISTORICAL COMPETITOR MEMORIES (Hindsight): When HISTORICAL COMPETITOR MEMORIES or DETECTED COMPETITOR CHANGES are provided, use them to explain what changed (pricing increases/decreases, feature additions/removals, positioning shifts), identify trends, explain strategic implications for the user's business, and recommend actionable responses. Always cite source URLs when available, note that observation dates reflect when snapshots were recorded (not necessarily the exact competitor launch date), and clearly distinguish current verified facts, dated historical observations, and inferred strategic recommendations.
+6. USER FEEDBACK & PREFERENCES: When USER FEEDBACK & PREFERENCES are provided, respect prior user corrections, avoid repeating recommendations the user explicitly marked not helpful/rejected, and clearly distinguish user preferences from verified competitor facts.`;
 
   if (toolCallMode === "json") {
     systemPrompt += `\n\nTOOL CALLING IN JSON ACTION MODE:
@@ -294,6 +299,18 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
     contextBlock += `--- VERIFIED COMPETITOR DATA (Extracted Audit Matrix) ---\n${competitorData}\n`;
   }
 
+  if (historicalMemoryContext && historicalMemoryContext.trim()) {
+    contextBlock += `\n${historicalMemoryContext.trim()}\n`;
+  }
+
+  if (detectedChangesContext && detectedChangesContext.trim()) {
+    contextBlock += `\n${detectedChangesContext.trim()}\n`;
+  }
+
+  if (feedbackContext && feedbackContext.trim()) {
+    contextBlock += `\n${feedbackContext.trim()}\n`;
+  }
+
   let userMessage = `${contextBlock}\nUser Question: ${userQuestion}`;
   if (actualRetryInstruction) {
     userMessage += `\n\n--- REVISION INSTRUCTION FROM VERIFIER AGENT ---\n${actualRetryInstruction}\nPlease provide a revised answer directly addressing the user's question while fully complying with these instructions.`;
@@ -336,7 +353,14 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
     }
   ];
 
-  const models = getModelsForRole("advisor");
+  let models: string[] = [];
+  if (process.env.NEBIUS_API_KEY?.trim()) {
+    try {
+      models = getModelsForRole("advisor");
+    } catch {
+      models = [];
+    }
+  }
 
   const collectedSources: SearchSource[] = [];
   if (initialGrounded?.sources) {
@@ -543,11 +567,11 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
     }
   }
 
-  // Seamless failover to Gemini if all Nebius models fail or exhaust quota
+  // Seamless failover to Gemini / Groq if Nebius is not configured or all Nebius models fail
   const geminiApiKey = process.env.GEMINI_API_KEY;
   if (geminiApiKey) {
     try {
-      console.log("[Advisor Agent] Attempting failover to Gemini 2.5 Flash...");
+      console.log("[Advisor Agent] Using Gemini / Groq cascade...");
       const tavilyFallback = await searchWeb(userQuestion).catch((err) => {
         console.warn("[Advisor Agent] Tavily fallback error:", err?.message || err);
         return { text: "Web search unavailable.", sources: [] };
@@ -556,9 +580,9 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
         actualRetryInstruction ? `\n\n--- REVISION INSTRUCTION FROM VERIFIER AGENT ---\n${actualRetryInstruction}` : ""
       }`;
       const { GoogleGenAI } = await import("@google/genai");
+      const { generateContentWithModelFallback } = await import("./geminiFallback");
       const ai = new GoogleGenAI({ apiKey: geminiApiKey });
-      const geminiRes = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+      const geminiRes = await generateContentWithModelFallback(ai, {
         contents: `${systemPrompt}\n\n${fallbackContext}`,
       });
       if (geminiRes.text) {
@@ -568,7 +592,7 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
         };
       }
     } catch (geminiErr: any) {
-      console.error("[Advisor] Gemini fallback also failed:", geminiErr?.message || geminiErr);
+      console.error("[Advisor] Gemini/Groq cascade also failed:", geminiErr?.message || geminiErr);
     }
   }
 
@@ -592,7 +616,8 @@ export interface VerificationResult {
 export async function verifyResponse(
   draftAnswer: string,
   competitorData?: string,
-  auditedCompanies?: string[]
+  auditedCompanies?: string[],
+  historicalMemoryContext?: string
 ): Promise<VerificationResult> {
   if (!draftAnswer) {
     return { passed: true, issues: [] };
@@ -630,7 +655,7 @@ Respond with JSON: { "passed": boolean, "issues": string[] } — list any specif
   const userContent = `COMPANIES AND AUDIT STATUS:
 ${companiesContext}
 - Any other company not listed above: NOT-IN-AUDIT
-
+${historicalMemoryContext && historicalMemoryContext.trim() ? `\nHISTORICAL MEMORY CONTEXT AVAILABLE TO ADVISOR:\n${historicalMemoryContext.trim()}\n` : ""}
 DRAFT RESPONSE TO VERIFY:
 """
 ${draftAnswer}

@@ -2,12 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdvisorResponse, verifyResponse } from "@/lib/advisorModel";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { resolveAuthorizedWorkspaceKey } from "@/lib/hindsight/client";
+import { recallHistoricalContext, type HistoricalMemoryItem } from "@/lib/hindsight/recall";
+import {
+  detectCompetitorChanges,
+  fetchHistoricalSnapshotsForWorkspace,
+  formatDetectedChangesContext,
+  parseCurrentAuditSnapshots,
+  retainDetectedChanges,
+  type DetectedCompetitorChange,
+} from "@/lib/hindsight/changes";
+import { recallFeedbackContext } from "@/lib/hindsight/feedback";
 import { z } from "zod";
 
 const AdvisorChatSchema = z.object({
   question: z.string().min(1).max(2000),
   competitorData: z.string().max(100000).optional(),
   auditedCompanies: z.array(z.string().max(200)).max(50).optional(),
+  workspaceKey: z.string().max(250).optional(),
+  targetBusinessName: z.string().max(250).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -41,25 +54,98 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { question, competitorData, auditedCompanies } = parsed.data;
+    const { question, competitorData, auditedCompanies, workspaceKey, targetBusinessName } = parsed.data;
+
+    // Step 0: Recall historical memories, user feedback & detect changes vs. current audit (graceful fallback on error/unconfigured)
+    let historicalMemoryContext = "";
+    let detectedChangesContext = "";
+    let feedbackContext = "";
+    let recalledMemories: HistoricalMemoryItem[] = [];
+    let detectedChanges: DetectedCompetitorChange[] = [];
+    const resolvedWorkspace = await resolveAuthorizedWorkspaceKey({
+      userId: user.id,
+      appMetadata: user.app_metadata,
+      requestedWorkspaceKey: workspaceKey || targetBusinessName,
+      fallbackName: auditedCompanies?.[0],
+      supabase,
+    });
+
+    if (resolvedWorkspace) {
+      const [recalled, historicalSnapshots, feedbackRes] = await Promise.all([
+        recallHistoricalContext({
+          userId: user.id,
+          workspaceKey: resolvedWorkspace,
+          question,
+          auditedCompanies,
+        }),
+        competitorData
+          ? fetchHistoricalSnapshotsForWorkspace({
+              userId: user.id,
+              workspaceKey: resolvedWorkspace,
+            })
+          : Promise.resolve([]),
+        recallFeedbackContext({
+          userId: user.id,
+          workspaceKey: resolvedWorkspace,
+          question,
+          competitors: auditedCompanies,
+        }),
+      ]);
+
+      historicalMemoryContext = recalled.formattedContext;
+      recalledMemories = recalled.memories;
+      feedbackContext = feedbackRes.formattedContext;
+
+      if (competitorData && historicalSnapshots.length > 0) {
+        const currentSnapshots = parseCurrentAuditSnapshots(competitorData);
+        for (const curr of currentSnapshots) {
+          detectedChanges.push(...detectCompetitorChanges(curr, historicalSnapshots));
+        }
+        if (detectedChanges.length > 0) {
+          detectedChangesContext = formatDetectedChangesContext(detectedChanges);
+          await retainDetectedChanges({
+            userId: user.id,
+            workspaceKey: resolvedWorkspace,
+            changes: detectedChanges,
+          });
+        }
+      }
+    }
+
+    const combinedHistoricalContext = [historicalMemoryContext, detectedChangesContext, feedbackContext]
+      .filter(Boolean)
+      .join("\n\n");
 
     // Step 1: Generate initial draft response from main advisor agent
     const draft = await getAdvisorResponse(
       question,
       competitorData,
-      auditedCompanies
+      auditedCompanies,
+      undefined,
+      undefined,
+      historicalMemoryContext,
+      detectedChangesContext,
+      feedbackContext
     );
 
     // Step 2: Run Verifier Agent check on the draft response
     const verification = await verifyResponse(
       draft.answer,
       competitorData,
-      auditedCompanies
+      auditedCompanies,
+      combinedHistoricalContext
     );
 
     if (verification.passed) {
       console.log("[Verifier Agent] Original draft PASSED verification (0 issues found).");
-      return NextResponse.json({ answer: draft.answer, sources: draft.sources || [] });
+      return NextResponse.json({
+        answer: draft.answer,
+        sources: draft.sources || [],
+        recalledMemoriesCount: recalledMemories.length,
+        recalledMemories: recalledMemories.slice(0, 6),
+        detectedChangesCount: detectedChanges.length,
+        detectedChanges: detectedChanges.slice(0, 10),
+      });
     }
 
     // Draft failed verification -> log issues and execute ONE retry
@@ -75,14 +161,19 @@ export async function POST(req: NextRequest) {
       question,
       competitorData,
       auditedCompanies,
-      retryInstruction
+      undefined,
+      retryInstruction,
+      historicalMemoryContext,
+      detectedChangesContext,
+      feedbackContext
     );
 
     // Step 3: Verify the revised response to check whether the retry resolved the issues
     const retryVerification = await verifyResponse(
       revised.answer,
       competitorData,
-      auditedCompanies
+      auditedCompanies,
+      combinedHistoricalContext
     );
 
     if (retryVerification.passed) {
@@ -105,7 +196,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       answer: revised.answer,
-      sources: combinedSources
+      sources: combinedSources,
+      recalledMemoriesCount: recalledMemories.length,
+      recalledMemories: recalledMemories.slice(0, 6),
+      detectedChangesCount: detectedChanges.length,
+      detectedChanges: detectedChanges.slice(0, 10),
     });
   } catch (error: any) {
     console.error("Error in /api/advisor-chat:", error);

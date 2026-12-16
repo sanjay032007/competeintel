@@ -11,7 +11,7 @@ import {
   ExternalLink,
   Search,
   AlertCircle,
-  Sparkles,
+  CornerDownRight,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
@@ -623,7 +623,7 @@ export default function LandingView({ onStartAudit }: LandingViewProps) {
                               <span>You asked</span>
                             ) : (
                               <>
-                                <Sparkles className="h-3 w-3 text-[#D95D39]" />
+                                <CornerDownRight className="h-3 w-3 text-[#D95D39]" />
                                 <span>Advisor synthesis</span>
                               </>
                             )}

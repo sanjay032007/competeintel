@@ -60,7 +60,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Subscribe to auth state updates across browser tabs
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" && typeof window !== "undefined") {
+        try {
+          localStorage.removeItem("competeintel:recent-memory-influence");
+        } catch {}
+      }
       setUser(mapSupabaseUserToPublic(session?.user));
       setIsLoading(false);
     });
@@ -181,6 +186,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await fetch("/api/auth/logout", { method: "POST" });
       await supabase.auth.signOut();
     } finally {
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.removeItem("competeintel:recent-memory-influence");
+        } catch {}
+      }
       setUser(null);
     }
   };

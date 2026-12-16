@@ -4,11 +4,21 @@ import { useState, useRef, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Send, MessageSquare, ExternalLink, Lock, ShieldCheck, RotateCcw } from "lucide-react"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
+import { useAuth } from "@/lib/authContext"
+import {
+  AdvisorFeedbackBar,
+  type AdvisorDetectedChangePreview,
+  type AdvisorMemoryInfluence,
+} from "@/components/advisor-feedback-bar"
+import { RECENT_INFLUENCE_STORAGE_KEY } from "@/components/memory-explorer"
 
 interface Message {
   role: "user" | "advisor"
   content: string
+  question?: string
   sources?: { title: string; uri: string }[]
+  recalledMemories?: AdvisorMemoryInfluence[]
+  detectedChanges?: AdvisorDetectedChangePreview[]
 }
 
 interface AdvisorChatPanelProps {
@@ -148,6 +158,7 @@ function parseInlineBold(text: string) {
 }
 
 export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
+  const { user } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
@@ -228,7 +239,13 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
       const res = await fetch("/api/advisor-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: userMsg, competitorData, auditedCompanies })
+        body: JSON.stringify({
+          question: userMsg,
+          competitorData,
+          auditedCompanies,
+          workspaceKey: report.businessName,
+          targetBusinessName: report.businessName,
+        })
       })
 
       if (!res.ok) {
@@ -237,12 +254,41 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
       }
 
       const data = await res.json()
+      const recalledMemories: AdvisorMemoryInfluence[] = Array.isArray(data.recalledMemories)
+        ? data.recalledMemories
+        : []
+      const detectedChanges: AdvisorDetectedChangePreview[] = Array.isArray(data.detectedChanges)
+        ? data.detectedChanges
+        : []
+
+      if (typeof window !== "undefined" && (recalledMemories.length > 0 || detectedChanges.length > 0)) {
+        try {
+          const prevRaw = localStorage.getItem(RECENT_INFLUENCE_STORAGE_KEY)
+          const prevList = prevRaw ? JSON.parse(prevRaw) : []
+          const nextList = [
+            {
+              userId: user?.id,
+              workspaceKey: report.businessName,
+              question: userMsg,
+              timestamp: new Date().toISOString(),
+              recalledMemories: recalledMemories.slice(0, 4),
+              detectedChanges: detectedChanges.slice(0, 4),
+            },
+            ...(Array.isArray(prevList) ? prevList : []),
+          ].slice(0, 12)
+          localStorage.setItem(RECENT_INFLUENCE_STORAGE_KEY, JSON.stringify(nextList))
+        } catch {}
+      }
+
       setMessages(prev => [
         ...prev,
         {
           role: "advisor",
           content: data.answer,
-          sources: data.sources
+          question: userMsg,
+          sources: data.sources,
+          recalledMemories,
+          detectedChanges,
         }
       ])
     } catch (err: any) {
@@ -369,6 +415,19 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
                     >
                       <FormattedMessageContent content={msg.content} />
                     </div>
+
+                    {/* Feedback & Recalled Memory Bar */}
+                    {msg.role === "advisor" && i > 0 && report && (
+                      <div className="w-[90%]">
+                        <AdvisorFeedbackBar
+                          workspaceKey={report.businessName}
+                          question={msg.question}
+                          answer={msg.content}
+                          recalledMemories={msg.recalledMemories}
+                          detectedChanges={msg.detectedChanges}
+                        />
+                      </div>
+                    )}
 
                     {/* Sources links - plain neutral links */}
                     {msg.role === "advisor" && msg.sources && msg.sources.length > 0 && (

@@ -13,7 +13,7 @@ const DynamicRadarScanner3D = dynamic(
     )
   }
 )
-import { Search, Loader2, Check, X, ShieldAlert, Cpu, Database, Layers, ArrowRight, Play, Terminal, CircleCheck, Globe, Copy, CheckCheck, Folder, FileCode, CheckCircle2, LocateFixed, AlertCircle, ExternalLink, Compass, Tag, Zap, Target, Radio, Crosshair, Gauge, Flame, TrendingDown, Navigation, ChevronRight, Info, Lightbulb, RotateCcw, Plus, Sparkles, User } from "lucide-react"
+import { Search, Loader2, Check, X, ShieldAlert, Cpu, Database, Layers, ArrowRight, Play, Terminal, CircleCheck, Globe, Copy, CheckCheck, Folder, FileCode, CheckCircle2, LocateFixed, AlertCircle, ExternalLink, Compass, Tag, Zap, Target, Radio, Crosshair, Gauge, Flame, TrendingDown, Navigation, ChevronRight, Info, Lightbulb, RotateCcw, Plus, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CompetitorItem, CompanyData, AuditReport, SchemaType, LocalFields, isCompetitorThinData } from "@/lib/mockData"
@@ -611,7 +611,10 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
             domain: target.domain, 
             scrapedContent: scrapeData.scrapedContent,
             schemaType,
-            businessName: target.name
+            businessName: target.name,
+            workspaceKey: businessName || target.name,
+            targetBusinessName: businessName || undefined,
+            isSelf: target.isSelf
           })
         })
         
@@ -828,13 +831,6 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                         Sign up
                       </Button>
                     </div>
-                  </div>
-                )}
-
-                {!user && !guestGateError && (
-                  <div className="flex items-center justify-between p-3 rounded-md border border-border bg-muted/30 text-xs">
-                    <span className="text-foreground font-medium">1 free guest audit</span>
-                    <span className="text-muted-foreground">No signup required for your first audit</span>
                   </div>
                 )}
 

@@ -221,7 +221,24 @@ export default function Home() {
   }, [filteredReports])
 
   // Determine whether to display the Landing Page (only for logged-out visitors with 0 audit history)
-  const isFirstTimeVisitor = !user && reports.length === 0
+  const [showDashboard, setShowDashboard] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const syncViewFromUrl = () => {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get("code")) {
+        window.location.replace(`/api/auth/callback${window.location.search}`)
+        return
+      }
+      setShowDashboard(params.get("view") === "dashboard")
+    }
+    syncViewFromUrl()
+    window.addEventListener("popstate", syncViewFromUrl)
+    return () => window.removeEventListener("popstate", syncViewFromUrl)
+  }, [])
+
+  const isFirstTimeVisitor = !showDashboard
 
   return (
     <main className="min-h-screen bg-background text-foreground pb-16">

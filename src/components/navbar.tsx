@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation"
 import {
   Sun,
   Moon,
-  Cpu,
   LogOut,
   LogIn,
   Plus,
@@ -20,6 +19,7 @@ import {
 import { useAuth } from "@/lib/authContext"
 import { AuditReport } from "@/lib/mockData"
 import { retrieveAdvisorReport, stashAdvisorReport } from "@/lib/advisorSession"
+import { BrandLogo } from "./brand-logo"
 
 export default function Navbar() {
   const pathname = usePathname()
@@ -174,16 +174,10 @@ export default function Navbar() {
         >
           {/* Left: Brand Identity & Navigation */}
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-            <Link href="/" className="flex items-center gap-2 group cursor-pointer shrink-0 select-none pl-1">
-              <div className="h-7 w-7 rounded-full bg-[#D95D39]/12 border border-[#D95D39]/35 flex items-center justify-center transition-all duration-200 group-hover:border-[#D95D39]/70 group-hover:bg-[#D95D39]/20 group-hover:scale-105 active:scale-95">
-                <Cpu className="h-3.5 w-3.5 text-[#D95D39] transition-transform duration-200 group-hover:rotate-6" />
-              </div>
+            <Link href="/" className="flex items-center gap-2 group cursor-pointer shrink-0 select-none pl-1.5">
+              <BrandLogo className="h-5 w-5 text-foreground transition-transform duration-200 group-hover:scale-105" />
               <span className="font-serif-header font-semibold text-sm sm:text-base tracking-tight text-foreground transition-opacity duration-150 group-hover:opacity-85">
                 CompeteIntel
-              </span>
-              <span className="hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-muted/60 text-muted-foreground border border-border/70">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Live</span>
               </span>
             </Link>
 
@@ -207,9 +201,9 @@ export default function Navbar() {
             <nav className="hidden md:flex items-center gap-1 text-xs text-muted-foreground">
               {!isLandingVisitor ? (
                 <Link
-                  href="/"
+                  href="/?view=dashboard"
                   className={`px-3 py-1.5 rounded-full transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                    pathname === "/" ? "text-foreground bg-accent font-medium" : "hover:text-foreground hover:bg-accent/60"
+                    pathname === "/" ? "text-foreground bg-accent/60 font-medium" : "hover:text-foreground hover:bg-accent/60"
                   }`}
                 >
                   Dashboard
@@ -335,7 +329,7 @@ export default function Navbar() {
                       {/* Menu links */}
                       <div className="space-y-0.5">
                         <Link
-                          href="/"
+                          href="/?view=dashboard"
                           onClick={() => setIsUserMenuOpen(false)}
                           className="group flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs text-foreground hover:bg-accent transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]"
                         >
@@ -424,7 +418,7 @@ export default function Navbar() {
               {!isLandingVisitor ? (
                 <>
                   <Link
-                    href="/"
+                    href="/?view=dashboard"
                     onClick={() => setIsMobileMenuOpen(false)}
                     className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-foreground hover:bg-accent transition-all duration-[120ms] active:scale-[0.98]"
                   >
