@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdvisorResponse, verifyResponse } from "@/lib/advisorModel";
+import { filterCleanSources } from "@/lib/sourceUrls";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { resolveAuthorizedWorkspaceKey } from "@/lib/hindsight/client";
@@ -22,6 +23,15 @@ const AdvisorChatSchema = z.object({
   auditedCompanies: z.array(z.string().max(200)).max(50).optional(),
   workspaceKey: z.string().max(250).optional(),
   targetBusinessName: z.string().max(250).optional(),
+  conversationHistory: z
+    .array(
+      z.object({
+        role: z.enum(["user", "advisor"]),
+        content: z.string().max(4000),
+      })
+    )
+    .max(20)
+    .optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -55,7 +65,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { question, competitorData, auditedCompanies, workspaceKey, targetBusinessName } = parsed.data;
+    const {
+      question,
+      competitorData,
+      auditedCompanies,
+      workspaceKey,
+      targetBusinessName,
+      conversationHistory,
+    } = parsed.data;
+
+    const conversationHistoryContext =
+      Array.isArray(conversationHistory) && conversationHistory.length > 0
+        ? conversationHistory
+            .slice(-12)
+            .map(
+              (turn) =>
+                `${turn.role === "user" ? "User" : "Advisor"}: ${turn.content.trim().slice(0, 1200)}`
+            )
+            .join("\n\n")
+        : "";
 
     // Step 0: Recall historical memories, user feedback & detect changes vs. current audit (graceful fallback on error/unconfigured)
     let historicalMemoryContext = "";
@@ -128,7 +156,8 @@ export async function POST(req: NextRequest) {
       undefined,
       historicalMemoryContext,
       detectedChangesContext,
-      feedbackContext
+      feedbackContext,
+      conversationHistoryContext
     );
 
     // Step 2: Run Verifier Agent check on the draft response
@@ -143,7 +172,7 @@ export async function POST(req: NextRequest) {
       console.log("[Verifier Agent] Original draft PASSED verification (0 issues found).");
       return NextResponse.json({
         answer: draft.answer,
-        sources: draft.sources || [],
+        sources: filterCleanSources(draft.sources || [], 8),
         recalledMemoriesCount: recalledMemories.length,
         recalledMemories: recalledMemories.slice(0, 6),
         detectedChangesCount: detectedChanges.length,
@@ -169,7 +198,8 @@ export async function POST(req: NextRequest) {
       retryInstruction,
       historicalMemoryContext,
       detectedChangesContext,
-      feedbackContext
+      feedbackContext,
+      conversationHistoryContext
     );
 
     // Step 3: Verify the revised response to check whether the retry resolved the issues
@@ -189,13 +219,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Combine and deduplicate sources
-    const combinedSources = Array.from(
-      new Map(
-        [...(draft.sources || []), ...(revised.sources || [])]
-          .filter((s) => s.uri)
-          .map((s) => [s.uri, s])
-      ).values()
+    // Combine, sanitize, and deduplicate sources
+    const combinedSources = filterCleanSources(
+      [...(draft.sources || []), ...(revised.sources || [])],
+      8
     );
 
     return NextResponse.json({

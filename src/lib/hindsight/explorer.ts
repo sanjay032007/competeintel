@@ -1,5 +1,6 @@
 import { getCompetitorBankId, getHindsightClient } from "./client";
 import { parseRetainedObservationText } from "./changes";
+import { sanitizeSourceUrlList } from "../sourceUrls";
 
 export type ExplorerMemoryKind = "observation" | "change" | "feedback";
 
@@ -67,7 +68,7 @@ export function parseDocumentToExplorerRecord(
       competitorName: snap.competitorName,
       summary: parts.join(" · ") || "Structured competitor observation",
       observedAt: snap.observedAt,
-      sourceUrls: snap.sourceUrls,
+      sourceUrls: sanitizeSourceUrlList(snap.sourceUrls),
       verificationStatus: snap.verificationStatus === "partial" ? "partial" : "verified",
       pricing: snap.pricing,
       features: snap.keyFeatures,
@@ -88,14 +89,11 @@ export function parseDocumentToExplorerRecord(
     const observedAt = getLine("Current Observation Recorded") || fallbackCreatedAt;
     const currSources = getLine("Current Sources");
     const prevSources = getLine("Previous Sources");
-    const sourceUrls = Array.from(
-      new Set(
-        [currSources, prevSources]
-          .join(",")
-          .split(",")
-          .map((u) => u.trim())
-          .filter((u) => /^https?:\/\//i.test(u))
-      )
+    const sourceUrls = sanitizeSourceUrlList(
+      [currSources, prevSources]
+        .join(",")
+        .split(",")
+        .map((u) => u.trim())
     );
     const isPartial = /Verification Status:\s*PARTIAL/i.test(originalText);
 

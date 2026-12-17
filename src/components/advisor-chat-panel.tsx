@@ -11,15 +11,14 @@ import {
   type AdvisorMemoryInfluence,
 } from "@/components/advisor-feedback-bar"
 import { RECENT_INFLUENCE_STORAGE_KEY } from "@/components/memory-explorer"
+import {
+  loadAdvisorMessages,
+  saveAdvisorMessages,
+  clearAdvisorMessages,
+  type StoredAdvisorMessage,
+} from "@/lib/advisorSession"
 
-interface Message {
-  role: "user" | "advisor"
-  content: string
-  question?: string
-  sources?: { title: string; uri: string }[]
-  recalledMemories?: AdvisorMemoryInfluence[]
-  detectedChanges?: AdvisorDetectedChangePreview[]
-}
+type Message = StoredAdvisorMessage
 
 interface AdvisorChatPanelProps {
   report?: AuditReport | null
@@ -111,7 +110,7 @@ function FormattedMessageContent({ content }: { content: string }) {
         }
         if (trimmed.startsWith("## ")) {
           return (
-            <h3 key={idx} className="font-semibold text-sm text-foreground pt-2 border-b border-border/60 pb-1">
+            <h3 key={idx} className="font-serif-header font-normal text-sm text-foreground pt-2 border-b border-border/60 pb-1">
               {trimmed.replace(/^##\s+/, "")}
             </h3>
           )
@@ -122,7 +121,7 @@ function FormattedMessageContent({ content }: { content: string }) {
           const rawText = trimmed.replace(/^[-*]\s+/, "")
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-muted-foreground select-none">•</span>
+              <span className="text-[#D95D39] select-none">•</span>
               <span>{parseInlineBold(rawText)}</span>
             </div>
           )
@@ -167,7 +166,7 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   
-  const currentReportId = useRef<string | null>(null)
+  const currentSessionKey = useRef<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -180,7 +179,8 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
 
   const resetChatForCurrentAudit = () => {
     if (report) {
-      currentReportId.current = report.id
+      currentSessionKey.current = `${report.id}:${user?.id || "guest"}`
+      clearAdvisorMessages(report.id, user?.id)
       setMessages([
         {
           role: "advisor",
@@ -192,18 +192,40 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
     }
   }
 
-  // Reset conversation when a new audit report is loaded
+  // Restore saved conversation or initialize greeting when audit report / user loads
   useEffect(() => {
     if (isAuditReady && report) {
-      if (report.id !== currentReportId.current) {
-        resetChatForCurrentAudit()
+      const nextKey = `${report.id}:${user?.id || "guest"}`
+      if (nextKey !== currentSessionKey.current) {
+        currentSessionKey.current = nextKey
+        const saved = loadAdvisorMessages(report.id, user?.id)
+        if (saved && saved.length > 0) {
+          setMessages(saved)
+          setError(null)
+        } else {
+          setMessages([
+            {
+              role: "advisor",
+              content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${report.competitors.length} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
+            }
+          ])
+          setError(null)
+          setInput("")
+        }
       }
     } else {
-      currentReportId.current = null
+      currentSessionKey.current = null
       setMessages([])
       setIsOpen(false)
     }
-  }, [report, isAuditReady])
+  }, [report, isAuditReady, user?.id])
+
+  // Persist conversation changes per report and user
+  useEffect(() => {
+    if (isAuditReady && report && messages.length > 0) {
+      saveAdvisorMessages(report.id, report.businessName, user?.id, messages)
+    }
+  }, [messages, isAuditReady, report, user?.id])
 
   // Scroll to bottom & focus input on open
   useEffect(() => {
@@ -247,6 +269,10 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
           auditedCompanies,
           workspaceKey: report.businessName,
           targetBusinessName: report.businessName,
+          conversationHistory: messages.slice(-12).map((m) => ({
+            role: m.role,
+            content: m.content.slice(0, 3500),
+          })),
         })
       })
 
@@ -307,13 +333,13 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
         {isAuditReady && report ? (
           <button
             onClick={() => setIsOpen(true)}
-            className="group bg-card border border-border px-3.5 py-2.5 rounded-lg shadow-sm flex items-center gap-2.5 cursor-pointer hover:border-foreground/20 active:scale-[0.98] transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="group bg-card border border-border/80 px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2.5 cursor-pointer hover:border-[#D95D39]/50 active:scale-[0.98] transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <div className="h-7 w-7 rounded-full bg-muted text-foreground flex items-center justify-center border border-border transition-transform duration-150 group-hover:scale-105">
+            <div className="h-7 w-7 rounded-full bg-[#D95D39]/10 text-[#D95D39] flex items-center justify-center border border-[#D95D39]/30 transition-transform duration-150 group-hover:scale-105">
               <MessageSquare className="h-3.5 w-3.5" />
             </div>
-            <div className="flex flex-col items-start text-left">
-              <span className="text-xs font-semibold text-foreground leading-tight group-hover:text-primary transition-colors">Strategy advisor</span>
+            <div className="flex flex-col items-start text-left pr-1">
+              <span className="text-xs font-semibold text-foreground leading-tight group-hover:text-[#D95D39] transition-colors">Strategy advisor</span>
               <span className="text-[10px] text-muted-foreground">
                 {report.businessName}
               </span>
@@ -321,13 +347,13 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
           </button>
         ) : (
           <div
-            className="bg-card/60 border border-border px-3.5 py-2.5 rounded-lg shadow-xs flex items-center gap-2.5 opacity-60 cursor-not-allowed select-none"
+            className="bg-card/60 border border-border/70 px-4 py-2.5 rounded-full shadow-xs flex items-center gap-2.5 opacity-65 cursor-not-allowed select-none"
             title="Complete an audit to unlock Strategy Advisor"
           >
             <div className="h-7 w-7 rounded-full bg-muted text-muted-foreground flex items-center justify-center border border-border">
               <Lock className="h-3.5 w-3.5" />
             </div>
-            <div className="flex flex-col items-start text-left">
+            <div className="flex flex-col items-start text-left pr-1">
               <span className="text-xs font-semibold text-muted-foreground leading-tight">Strategy advisor</span>
               <span className="text-[10px] text-muted-foreground">
                 Run an audit first
@@ -352,49 +378,52 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
 
             {/* Panel */}
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Strategy advisor"
               initial={{ x: "100%", opacity: 0.5 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: "100%", opacity: 0.5 }}
               transition={{ type: "spring", bounce: 0, duration: 0.3 }}
-              className="fixed top-0 right-0 bottom-0 w-[440px] max-w-[94vw] bg-card border-l border-border z-50 flex flex-col shadow-lg"
+              className="fixed top-0 right-0 bottom-0 w-[440px] max-w-[94vw] bg-card border-l border-border/80 z-50 flex flex-col shadow-2xl"
             >
               {/* Header */}
-              <div className="p-4 border-b border-border bg-card flex items-center justify-between z-10">
+              <div className="p-4 border-b border-border/70 bg-card flex items-center justify-between z-10">
                 <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-full border border-border bg-muted text-foreground font-semibold text-xs flex items-center justify-center shrink-0">
+                  <div className="h-8 w-8 rounded-full border border-[#D95D39]/30 bg-[#D95D39]/10 text-[#D95D39] font-serif-header text-sm flex items-center justify-center shrink-0">
                     {report.businessName[0]?.toUpperCase() || "A"}
                   </div>
                   <div>
-                    <h2 className="font-semibold text-sm text-foreground leading-tight">Strategy advisor</h2>
+                    <h2 className="font-serif-header font-normal text-base text-foreground leading-tight">Strategy advisor</h2>
                     <p className="text-xs text-muted-foreground">
                       {report.businessName}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     onClick={resetChatForCurrentAudit}
                     title="Reset conversation"
-                    className="group p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-all duration-120 active:scale-[0.96] cursor-pointer"
+                    className="group h-7.5 w-7.5 rounded-full border border-border/60 bg-background/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all duration-120 active:scale-[0.96] cursor-pointer"
                   >
-                    <RotateCcw className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-90" />
+                    <RotateCcw className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-90" />
                   </button>
                   <button
                     onClick={() => setIsOpen(false)}
                     title="Close"
-                    className="group p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-all duration-120 active:scale-[0.96] cursor-pointer"
+                    className="group h-7.5 w-7.5 rounded-full border border-border/60 bg-background/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all duration-120 active:scale-[0.96] cursor-pointer"
                   >
-                    <X className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
+                    <X className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
                   </button>
                 </div>
               </div>
 
               {/* Resolved Context Banner */}
-              <div className="bg-muted/40 border-b border-border px-4 py-2 flex items-center justify-between text-xs text-muted-foreground">
+              <div className="bg-muted/25 border-b border-border/70 px-4 py-2 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="truncate">
                   {report.businessName} ({report.scale || "startup"})
                 </span>
-                <span className="text-[11px] shrink-0 ml-2">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full border border-border/70 bg-background/70 shrink-0 ml-2">
                   {report.competitors.length} competitors
                 </span>
               </div>
@@ -408,10 +437,10 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
                   >
                     <div
                       className={`
-                        max-w-[90%] p-3.5 text-xs leading-relaxed rounded-lg border
+                        max-w-[90%] p-3.5 text-xs leading-relaxed rounded-2xl border
                         ${msg.role === "user" 
-                          ? "bg-muted/60 border-border text-foreground" 
-                          : "bg-background border-border text-foreground"
+                          ? "bg-[#D95D39]/10 border-[#D95D39]/25 text-foreground" 
+                          : "bg-background/90 border-border/80 text-foreground"
                         }
                       `}
                     >
@@ -474,7 +503,7 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
               </div>
 
               {/* Input Area */}
-              <div className="p-3 border-t border-border bg-card">
+              <div className="p-3.5 border-t border-border/70 bg-card">
                 <form onSubmit={handleSubmit} className="relative flex items-center">
                   <input
                     ref={inputRef}
@@ -482,13 +511,13 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={`Ask strategy for ${report.businessName}...`}
-                    className="w-full bg-background border border-border text-foreground text-xs rounded-md px-3 py-2 pr-9 focus:outline-none focus:ring-1 focus:ring-foreground transition-colors placeholder:text-muted-foreground"
+                    className="w-full bg-background/90 border border-border text-foreground text-xs rounded-full px-4 py-2.5 pr-11 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-colors placeholder:text-muted-foreground"
                     disabled={isLoading}
                   />
                   <button
                     type="submit"
                     disabled={isLoading || !input.trim()}
-                    className="group absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 bg-primary text-primary-foreground rounded flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96] transition-all duration-120"
+                    className="group absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] rounded-full flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-[0.96] transition-all duration-120"
                   >
                     <Send className="h-3 w-3 transition-transform duration-120 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </button>

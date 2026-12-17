@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { generateContentWithModelFallback } from "@/lib/geminiFallback";
+import { filterCleanSources } from "@/lib/sourceUrls";
 
 export async function getGroundedContext(query: string) {
   const hasApiKey = !!process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== "your_gemini_api_key_here";
@@ -30,8 +31,8 @@ export async function getGroundedContext(query: string) {
     } : null)
     .filter(Boolean);
 
-  // De-duplicate sources by URI
-  const uniqueSources = Array.from(new Map(sources.map((s: any) => [s.uri, s])).values());
+  // Filter out opaque grounding redirect URLs and deduplicate valid sources
+  const uniqueSources = filterCleanSources(sources as { title: string; uri: string }[], 8);
 
   return {
     text: response.text,

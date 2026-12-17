@@ -1,3 +1,5 @@
+import { filterCleanSources } from "@/lib/sourceUrls"
+
 export interface SearchSource {
   title: string
   uri: string
@@ -76,8 +78,7 @@ export async function searchWeb(query: string): Promise<SearchResult> {
       }))
       .filter((s: SearchSource) => Boolean(s.uri && s.uri.startsWith("http")))
 
-    // De-duplicate sources by URI
-    const uniqueSources: SearchSource[] = Array.from(new Map<string, SearchSource>(rawSources.map((s: SearchSource) => [s.uri, s])).values())
+    const uniqueSources: SearchSource[] = filterCleanSources(rawSources, 8)
 
     return {
       text,

@@ -21,15 +21,14 @@ import {
   type AdvisorMemoryInfluence,
 } from "@/components/advisor-feedback-bar"
 import { RECENT_INFLUENCE_STORAGE_KEY } from "@/components/memory-explorer"
+import {
+  loadAdvisorMessages,
+  saveAdvisorMessages,
+  clearAdvisorMessages,
+  type StoredAdvisorMessage,
+} from "@/lib/advisorSession"
 
-interface Message {
-  role: "user" | "advisor"
-  content: string
-  question?: string
-  sources?: { title: string; uri: string }[]
-  recalledMemories?: AdvisorMemoryInfluence[]
-  detectedChanges?: AdvisorDetectedChangePreview[]
-}
+type Message = StoredAdvisorMessage
 
 function formatAuditContext(report: AuditReport): string {
   const compDetails = (report.competitors || []).map((c, i) => {
@@ -113,7 +112,7 @@ function FormattedMessageContent({ content }: { content: string }) {
         }
         if (trimmed.startsWith("## ")) {
           return (
-            <h3 key={idx} className="font-semibold text-base text-foreground pt-2 border-b border-border pb-1.5">
+            <h3 key={idx} className="font-serif-header font-normal text-base text-foreground pt-2 border-b border-border/70 pb-1.5">
               {trimmed.replace(/^##\s+/, "")}
             </h3>
           )
@@ -124,7 +123,7 @@ function FormattedMessageContent({ content }: { content: string }) {
           const rawText = trimmed.replace(/^[-*]\s+/, "")
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-muted-foreground select-none">•</span>
+              <span className="text-[#D95D39] select-none">•</span>
               <span>{parseInlineBold(rawText)}</span>
             </div>
           )
@@ -168,7 +167,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const currentReportId = useRef<string | null>(null)
+  const currentSessionKey = useRef<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const isInitialScrollRef = useRef(true)
@@ -183,7 +182,8 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
 
   const resetChatForCurrentAudit = () => {
     if (report) {
-      currentReportId.current = report.id
+      currentSessionKey.current = `${report.id}:${user?.id || "guest"}`
+      clearAdvisorMessages(report.id, user?.id)
       setMessages([
         {
           role: "advisor",
@@ -196,18 +196,41 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
     }
   }
 
-  // Reset conversation when a new audit report is loaded
+  // Restore saved conversation or initialize greeting when audit report / user loads
   useEffect(() => {
     if (isAuditReady && report) {
-      if (report.id !== currentReportId.current) {
-        resetChatForCurrentAudit()
+      const nextKey = `${report.id}:${user?.id || "guest"}`
+      if (nextKey !== currentSessionKey.current) {
+        currentSessionKey.current = nextKey
+        const saved = loadAdvisorMessages(report.id, user?.id)
+        if (saved && saved.length > 0) {
+          setMessages(saved)
+          setError(null)
+          isInitialScrollRef.current = true
+        } else {
+          setMessages([
+            {
+              role: "advisor",
+              content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${report.competitors.length} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
+            }
+          ])
+          setError(null)
+          setInput("")
+          isInitialScrollRef.current = true
+        }
       }
     } else {
-      currentReportId.current = null
+      currentSessionKey.current = null
       setMessages([])
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [report, isAuditReady])
+  }, [report, isAuditReady, user?.id])
+
+  // Persist conversation changes per report and user
+  useEffect(() => {
+    if (isAuditReady && report && messages.length > 0) {
+      saveAdvisorMessages(report.id, report.businessName, user?.id, messages)
+    }
+  }, [messages, isAuditReady, report, user?.id])
 
   // Smart autoscroll: smooth-scroll only if user is already near bottom (or first render)
   useEffect(() => {
@@ -254,6 +277,10 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
           auditedCompanies,
           workspaceKey: report.businessName,
           targetBusinessName: report.businessName,
+          conversationHistory: messages.slice(-12).map((m) => ({
+            role: m.role,
+            content: m.content.slice(0, 3500),
+          })),
         })
       })
 
@@ -311,25 +338,27 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
   if (!isAuditReady || !report) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-center space-y-4">
-          <div className="mx-auto h-10 w-10 rounded-md border border-border bg-muted text-muted-foreground flex items-center justify-center">
-            <Lock className="h-5 w-5" />
+        <div className="w-full max-w-md p-1 rounded-2xl border border-border/80 bg-muted/20 shadow-xl">
+          <div className="rounded-[calc(1rem-2px)] border border-border/60 bg-card p-6 text-center space-y-4">
+            <div className="mx-auto h-11 w-11 rounded-full border border-[#D95D39]/30 bg-[#D95D39]/10 text-[#D95D39] flex items-center justify-center">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="font-serif-header text-xl font-normal tracking-tight text-foreground">
+                Strategy advisor locked
+              </h1>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                The strategy advisor requires a completed competitor audit report. Run an audit first, then open the advisor.
+              </p>
+            </div>
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center gap-2 rounded-full font-medium h-9 px-5 bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] text-xs transition-colors shadow-sm"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to audits</span>
+            </Link>
           </div>
-          <div className="space-y-1">
-            <h1 className="text-lg font-semibold tracking-tight text-foreground">
-              Strategy advisor locked
-            </h1>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              The strategy advisor requires a completed competitor audit report. Run an audit first, then open the advisor.
-            </p>
-          </div>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center gap-2 rounded-md font-medium h-9 px-4 bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back to audits</span>
-          </Link>
         </div>
       </div>
     )
@@ -340,18 +369,18 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
   return (
     <div className="flex flex-1 min-h-0 w-full">
       {/* Grounding Context Sidebar (desktop) */}
-      <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-border bg-card">
-        <div className="p-4 border-b border-border space-y-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-full border border-border bg-muted text-foreground font-semibold text-xs flex items-center justify-center shrink-0">
+      <aside className="hidden lg:flex w-76 shrink-0 flex-col border-r border-border/70 bg-card/60">
+        <div className="p-4 border-b border-border/70 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-full border border-[#D95D39]/30 bg-[#D95D39]/10 text-[#D95D39] font-serif-header text-base flex items-center justify-center shrink-0">
               {report.businessName[0]?.toUpperCase() || "A"}
             </div>
             <div className="min-w-0">
-              <h2 className="font-semibold text-sm text-foreground truncate">
+              <h2 className="font-serif-header font-normal text-base text-foreground truncate">
                 {report.businessName}
               </h2>
               {report.website && (
-                <p className="text-xs text-muted-foreground truncate">
+                <p className="text-[11px] font-mono text-muted-foreground truncate">
                   {report.website}
                 </p>
               )}
@@ -359,15 +388,17 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
           </div>
 
           {/* Meta details */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <span>{report.scale} scale</span>
-            <span>·</span>
-            <span>{report.schemaType === "local" ? "Local schema" : "Website schema"}</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="px-2 py-0.5 rounded-full border border-border/70 bg-muted/30">
+              {report.scale} scale
+            </span>
+            <span className="px-2 py-0.5 rounded-full border border-border/70 bg-muted/30">
+              {report.schemaType === "local" ? "Local schema" : "Website schema"}
+            </span>
             {report.location && (
-              <>
-                <span>·</span>
-                <span>{report.location}</span>
-              </>
+              <span className="px-2 py-0.5 rounded-full border border-border/70 bg-muted/30">
+                {report.location}
+              </span>
             )}
           </div>
 
@@ -379,36 +410,44 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground font-medium pb-1">
-            <span>Competitors</span>
-            <span>{report.competitors.length}</span>
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium pb-1">
+            <span>Competitors in context</span>
+            <span className="font-mono px-1.5 py-0.5 rounded-full bg-muted/40 border border-border/60 text-[10px]">
+              {report.competitors.length}
+            </span>
           </div>
 
           {report.competitors.map((comp, idx) => (
             <div
               key={idx}
-              className={`p-2.5 rounded-md border text-xs ${comp.isSelf ? "border-border bg-muted/30" : "border-border bg-card"}`}
+              className={`p-3 rounded-xl border text-xs transition-colors ${
+                comp.isSelf ? "border-[#D95D39]/35 bg-[#D95D39]/5" : "border-border/70 bg-card"
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <div className="h-6 w-6 rounded-full border border-border bg-muted text-[10px] font-medium flex items-center justify-center shrink-0 text-foreground">
+              <div className="flex items-center gap-2.5">
+                <div className={`h-7 w-7 rounded-full border text-[11px] font-medium flex items-center justify-center shrink-0 ${
+                  comp.isSelf
+                    ? "border-[#D95D39]/35 bg-[#D95D39]/15 text-[#D95D39]"
+                    : "border-border bg-muted/60 text-foreground"
+                }`}>
                   {comp.name[0]?.toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium text-foreground truncate">{comp.name}</span>
                     {comp.isSelf && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-foreground border border-border shrink-0">
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#C89B3C]/10 text-[#C89B3C] border border-[#C89B3C]/30 shrink-0">
                         Target
                       </span>
                     )}
                     {comp.insufficientData && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border shrink-0">
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border shrink-0">
                         Unreachable
                       </span>
                     )}
                   </div>
                   {comp.domain && (
-                    <span className="text-[11px] text-muted-foreground block truncate mt-0.5">{comp.domain}</span>
+                    <span className="text-[11px] font-mono text-muted-foreground block truncate mt-0.5">{comp.domain}</span>
                   )}
                 </div>
               </div>
@@ -420,17 +459,17 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
       {/* Chat Column */}
       <section className="flex flex-col flex-1 min-w-0">
         {/* Workspace Header */}
-        <header className="h-14 shrink-0 border-b border-border bg-card flex items-center justify-between gap-3 px-4 sm:px-6">
+        <header className="h-15 shrink-0 border-b border-border/70 bg-card/80 backdrop-blur-sm flex items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/"
               aria-label="Back to audits"
-              className="group h-8 w-8 shrink-0 rounded-md border border-border bg-background text-foreground hover:bg-muted hover:border-foreground/20 flex items-center justify-center transition-all duration-120 active:scale-[0.96] cursor-pointer"
+              className="group h-8.5 w-8.5 shrink-0 rounded-full border border-border/70 bg-background/80 text-foreground hover:bg-muted hover:border-foreground/30 flex items-center justify-center transition-all duration-120 active:scale-[0.96] cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-x-0.5" />
             </Link>
             <div className="min-w-0">
-              <h1 className="text-sm font-semibold tracking-tight text-foreground truncate">
+              <h1 className="font-serif-header text-lg font-normal tracking-tight text-foreground truncate">
                 Strategy advisor
               </h1>
               <p className="text-xs text-muted-foreground truncate">
@@ -443,7 +482,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
             variant="outline"
             size="sm"
             onClick={resetChatForCurrentAudit}
-            className="group h-8 gap-1.5 text-xs cursor-pointer active:scale-[0.98] transition-all duration-[120ms] hover:border-foreground/20"
+            className="group h-8 gap-1.5 text-xs rounded-full border-border/70 cursor-pointer active:scale-[0.98] transition-all duration-[120ms] hover:border-foreground/30"
           >
             <RotateCcw className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-90" />
             <span>Reset</span>
@@ -463,10 +502,10 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
               >
                 {msg.role === "advisor" ? (
                   <div className="flex items-start gap-3 max-w-full w-full">
-                    <div className="h-7 w-7 rounded-full border border-border bg-muted text-foreground text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="h-8 w-8 rounded-full border border-[#D95D39]/30 bg-[#D95D39]/10 text-[#D95D39] text-sm font-serif-header flex items-center justify-center shrink-0 mt-0.5">
                       {report.businessName[0]?.toUpperCase() || "A"}
                     </div>
-                    <div className="bg-card border border-border rounded-lg p-4 flex-1 min-w-0">
+                    <div className="bg-card border border-border/80 rounded-2xl p-5 flex-1 min-w-0 shadow-2xs">
                       <FormattedMessageContent content={msg.content} />
 
                       {i > 0 && (
@@ -479,11 +518,11 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                         />
                       )}
 
-                      {/* Citation / source links - plain neutral links */}
+                      {/* Citation / source links - editorial pills */}
                       {msg.sources && msg.sources.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-border text-xs text-muted-foreground space-y-1.5">
-                          <p className="font-medium text-foreground">Sources</p>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        <div className="mt-3.5 pt-3 border-t border-border/70 text-xs text-muted-foreground space-y-2">
+                          <p className="text-[11px] font-medium text-foreground">Sources</p>
+                          <div className="flex flex-wrap gap-1.5">
                             {msg.sources.map((src, sidx) => (
                               <a
                                 key={sidx}
@@ -491,7 +530,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title={src.title}
-                                className="group inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors duration-120 max-w-[280px] rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                className="group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/70 bg-muted/30 text-[11px] text-muted-foreground hover:text-foreground hover:border-[#D95D39]/50 transition-colors duration-120 max-w-[280px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                               >
                                 <ExternalLink className="h-3 w-3 shrink-0 transition-transform duration-120 group-hover:translate-x-0.5" />
                                 <span className="truncate">{src.title}</span>
@@ -503,7 +542,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-muted/60 border border-border rounded-lg p-3.5 max-w-[85%]">
+                  <div className="bg-[#D95D39]/10 border border-[#D95D39]/25 rounded-2xl px-4 py-3 max-w-[85%]">
                     <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                   </div>
                 )}
@@ -512,10 +551,10 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
 
             {messages.length <= 1 && !isLoading && (
               <div className="pt-2 pb-2">
-                <p className="text-xs font-medium text-muted-foreground mb-2">
+                <p className="text-xs font-medium text-muted-foreground mb-2.5">
                   Suggested questions
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {[
                     "How should we position our pricing against competitors?",
                     "What are our competitors' main weaknesses?",
@@ -529,9 +568,9 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                         setInput(qText)
                         setTimeout(() => inputRef.current?.focus(), 50)
                       }}
-                      className="group p-3 rounded-lg border border-border bg-card hover:bg-muted/50 hover:border-foreground/20 text-left text-xs text-foreground transition-all duration-120 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="group p-3.5 rounded-xl border border-border/80 bg-card hover:bg-muted/30 hover:border-[#D95D39]/45 text-left text-xs text-foreground transition-all duration-150 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
-                      <span className="group-hover:text-primary transition-colors">{qText}</span>
+                      <span className="group-hover:text-[#D95D39] transition-colors">{qText}</span>
                     </button>
                   ))}
                 </div>
@@ -545,14 +584,14 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                 transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
                 className="flex items-start gap-3"
               >
-                <div className="h-7 w-7 rounded-full border border-border bg-muted text-foreground text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
+                <div className="h-8 w-8 rounded-full border border-[#D95D39]/30 bg-[#D95D39]/10 text-[#D95D39] text-sm font-serif-header flex items-center justify-center shrink-0 mt-0.5">
                   {report.businessName[0]?.toUpperCase() || "A"}
                 </div>
-                <div className="bg-card border border-border rounded-lg px-4 py-3 text-xs text-muted-foreground flex items-center gap-2.5">
+                <div className="bg-card border border-border/80 rounded-2xl px-4 py-3 text-xs text-muted-foreground flex items-center gap-2.5">
                   <div className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:150ms]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:300ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D95D39]/70 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D95D39]/70 animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D95D39]/70 animate-pulse [animation-delay:300ms]" />
                   </div>
                   <span>Advisor is analyzing...</span>
                 </div>
@@ -561,7 +600,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
 
             {error && (
               <div className="flex justify-center my-2">
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs px-3 py-2 rounded-md">
+                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs px-3.5 py-2 rounded-xl">
                   {error}
                 </div>
               </div>
@@ -572,7 +611,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
         </div>
 
         {/* Input Area */}
-        <div className="shrink-0 border-t border-border bg-card p-3 sm:p-4">
+        <div className="shrink-0 border-t border-border/70 bg-card/80 backdrop-blur-sm p-3.5 sm:p-4">
           <form onSubmit={handleSubmit} className="max-w-3xl mx-auto relative flex items-end">
             <textarea
               ref={inputRef}
@@ -586,13 +625,13 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                 }
               }}
               placeholder={`Ask a question about ${report.businessName}...`}
-              className="w-full bg-background border border-border text-foreground text-sm rounded-md px-3 py-2.5 pr-10 focus:outline-none focus:ring-1 focus:ring-ring transition-colors placeholder:text-muted-foreground resize-none leading-relaxed min-h-[42px] max-h-32 disabled:opacity-50"
+              className="w-full bg-background/90 border border-border text-foreground text-sm rounded-2xl px-4 py-3 pr-12 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-colors placeholder:text-muted-foreground resize-none leading-relaxed min-h-[44px] max-h-32 disabled:opacity-50"
               disabled={isLoading}
             />
             <button
               type="submit"
               disabled={isLoading || !input.trim()}
-              className="group absolute right-2 bottom-2.5 h-7 w-7 bg-primary text-primary-foreground rounded flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all duration-120 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shadow-2xs"
+              className="group absolute right-2.5 bottom-2 h-8 w-8 bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] rounded-full flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all duration-120 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shadow-2xs"
               aria-label="Send message"
             >
               {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5 transition-transform duration-120 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />}

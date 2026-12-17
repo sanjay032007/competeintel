@@ -172,7 +172,8 @@ export async function getAdvisorResponse(
   retryInstruction?: string,
   historicalMemoryContext?: string,
   detectedChangesContext?: string,
-  feedbackContext?: string
+  feedbackContext?: string,
+  conversationHistoryContext?: string
 ): Promise<AdvisorResponse> {
   // Normalize parameters
   let competitorData: string | undefined = undefined;
@@ -320,6 +321,10 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
 
   if (feedbackContext && feedbackContext.trim()) {
     contextBlock += `\n${feedbackContext.trim()}\n`;
+  }
+
+  if (conversationHistoryContext && conversationHistoryContext.trim()) {
+    contextBlock += `\n--- PREVIOUS CONVERSATION HISTORY (Remember user constraints, facts, and preferences stated earlier in this chat) ---\n${conversationHistoryContext.trim()}\n`;
   }
 
   let userMessage = `${contextBlock}\nUser Question: ${userQuestion}`;

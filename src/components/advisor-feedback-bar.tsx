@@ -2,6 +2,7 @@
 
 import React, { useState } from "react"
 import { ThumbsUp, ThumbsDown, Check, History } from "lucide-react"
+import { sanitizeSourceUrlList } from "@/lib/sourceUrls"
 
 export interface AdvisorMemoryInfluence {
   id: string
@@ -106,10 +107,10 @@ export function AdvisorFeedbackBar({
                   setSelectedRating("helpful")
                   setShowNoteInput(true)
                 }}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
                   selectedRating === "helpful"
-                    ? "border-foreground/30 bg-accent text-foreground"
-                    : "border-border hover:border-foreground/20 hover:text-foreground"
+                    ? "border-[#D95D39]/50 bg-[#D95D39]/10 text-foreground"
+                    : "border-border/80 hover:border-[#D95D39]/40 hover:text-foreground"
                 }`}
               >
                 <ThumbsUp className="h-3 w-3" />
@@ -122,10 +123,10 @@ export function AdvisorFeedbackBar({
                   setSelectedRating("not_helpful")
                   setShowNoteInput(true)
                 }}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
                   selectedRating === "not_helpful"
                     ? "border-destructive/40 bg-destructive/10 text-destructive"
-                    : "border-border hover:border-foreground/20 hover:text-foreground"
+                    : "border-border/80 hover:border-foreground/25 hover:text-foreground"
                 }`}
               >
                 <ThumbsDown className="h-3 w-3" />
@@ -139,9 +140,9 @@ export function AdvisorFeedbackBar({
           <button
             type="button"
             onClick={() => setShowMemories(!showMemories)}
-            className="inline-flex items-center gap-1 text-[10px] font-mono hover:text-foreground transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-border/70 bg-muted/30 text-[10px] font-mono hover:text-foreground hover:border-[#C89B3C]/50 transition-colors cursor-pointer"
           >
-            <History className="h-3 w-3" />
+            <History className="h-3 w-3 text-[#C89B3C]" />
             <span>
               {recalledMemories?.length || 0} memories · {detectedChanges?.length || 0} changes
             </span>
@@ -163,12 +164,12 @@ export function AdvisorFeedbackBar({
             onChange={(e) => setExplanation(e.target.value)}
             placeholder="Optional correction or explanation..."
             maxLength={500}
-            className="flex-1 h-7 px-2.5 rounded border border-border bg-background text-foreground text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
+            className="flex-1 h-8 px-3 rounded-full border border-border bg-background text-foreground text-[11px] focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="h-7 px-2.5 rounded bg-primary text-primary-foreground text-[11px] font-medium cursor-pointer disabled:opacity-50"
+            className="h-8 px-3.5 rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] text-[11px] font-medium cursor-pointer disabled:opacity-50 transition-colors"
           >
             {submitting ? "Saving..." : "Save"}
           </button>
@@ -178,7 +179,7 @@ export function AdvisorFeedbackBar({
       {errorMsg && <p className="text-[10px] text-destructive">{errorMsg}</p>}
 
       {showMemories && memCount > 0 && (
-        <div className="p-2.5 rounded-md border border-border bg-muted/30 space-y-1.5 text-[11px]">
+        <div className="p-3 rounded-xl border border-border/80 bg-muted/25 space-y-2 text-[11px]">
           {detectedChanges && detectedChanges.length > 0 && (
             <div className="space-y-1">
               <div className="font-mono text-[10px] uppercase text-foreground">
@@ -204,11 +205,15 @@ export function AdvisorFeedbackBar({
                     {m.occurredAt ? `[${m.occurredAt.slice(0, 10)}] ` : ""}
                     {m.text}
                   </div>
-                  {m.sourceUrls && m.sourceUrls.length > 0 && (
-                    <div className="pl-3 text-[10px] font-mono text-muted-foreground/80 truncate">
-                      Source: {m.sourceUrls.join(", ")}
-                    </div>
-                  )}
+                  {(() => {
+                    const cleanUrls = sanitizeSourceUrlList(m.sourceUrls);
+                    if (cleanUrls.length === 0) return null;
+                    return (
+                      <div className="pl-3 text-[10px] font-mono text-muted-foreground/80 truncate">
+                        Source: {cleanUrls.join(", ")}
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
             </div>

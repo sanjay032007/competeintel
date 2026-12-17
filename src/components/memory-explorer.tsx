@@ -1,10 +1,16 @@
 "use client"
 
 import React, { useEffect, useState, useCallback } from "react"
+import Link from "next/link"
 import { AuditReport } from "@/lib/mockData"
 import { Button } from "@/components/ui/button"
-import { ExternalLink, RefreshCw, History, AlertCircle } from "lucide-react"
+import { ExternalLink, RefreshCw, History, AlertCircle, ChevronDown, MessageSquare, ArrowRight } from "lucide-react"
 import { formatDateTime } from "@/lib/utils"
+import { sanitizeSourceUrlList } from "@/lib/sourceUrls"
+import {
+  listAdvisorConversationsForWorkspace,
+  stashAdvisorReport,
+} from "@/lib/advisorSession"
 
 interface MemoryRecord {
   id: string
@@ -59,6 +65,10 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
   const [insights, setInsights] = useState<string | undefined>(undefined)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [recentInfluence, setRecentInfluence] = useState<RecentInfluenceEntry[]>([])
+  const [syncing, setSyncing] = useState(false)
+  const [savedConversations, setSavedConversations] = useState<
+    ReturnType<typeof listAdvisorConversationsForWorkspace>
+  >([])
 
   useEffect(() => {
     if (!selectedWorkspace && workspaces.length > 0) {
@@ -145,6 +155,54 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
     fetchMemories(true)
   }, [fetchMemories])
 
+  useEffect(() => {
+    if (!user?.id || !selectedWorkspace) {
+      setSavedConversations([])
+      return
+    }
+    setSavedConversations(listAdvisorConversationsForWorkspace(selectedWorkspace, user.id))
+  }, [user?.id, selectedWorkspace])
+
+  const matchingReport = React.useMemo(
+    () =>
+      reports.find(
+        (r) =>
+          r.businessName?.toLowerCase() === selectedWorkspace.toLowerCase() &&
+          Array.isArray(r.competitors) &&
+          r.competitors.length > 0
+      ) || null,
+    [reports, selectedWorkspace]
+  )
+
+  const handleSyncAuditToMemory = async () => {
+    if (!matchingReport || syncing) return
+    setSyncing(true)
+    setErrorMsg(null)
+    try {
+      const res = await fetch("/api/hindsight/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceKey: matchingReport.businessName,
+          schemaType: matchingReport.schemaType || "scraped",
+          createdAt: matchingReport.createdAt,
+          competitors: matchingReport.competitors,
+        }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.error || "Could not sync audit observations")
+      }
+      setTypeFilter("all")
+      setOffset(0)
+      await fetchMemories(true)
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to sync audit observations")
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   if (!user || workspaces.length === 0) {
     return null
   }
@@ -168,34 +226,37 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
 
         <div className="flex items-center gap-2 flex-wrap">
           {workspaces.length > 1 && (
-            <select
-              value={selectedWorkspace}
-              onChange={(e) => {
-                setSelectedWorkspace(e.target.value)
-                setCompetitorFilter("all")
-                setOffset(0)
-                setItems([])
-                setTotal(0)
-                setCompetitors([])
-                setInsights(undefined)
-                setErrorMsg(null)
-              }}
-              aria-label="Select workspace"
-              className="h-8 px-2.5 rounded-md border border-border bg-card text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-            >
-              {workspaces.map((ws) => (
-                <option key={ws} value={ws}>
-                  {ws}
-                </option>
-              ))}
-            </select>
+            <div className="relative inline-flex items-center">
+              <select
+                value={selectedWorkspace}
+                onChange={(e) => {
+                  setSelectedWorkspace(e.target.value)
+                  setCompetitorFilter("all")
+                  setOffset(0)
+                  setItems([])
+                  setTotal(0)
+                  setCompetitors([])
+                  setInsights(undefined)
+                  setErrorMsg(null)
+                }}
+                aria-label="Select workspace"
+                className="appearance-none h-8 pl-3.5 pr-8 rounded-full border border-border/80 bg-muted/30 hover:border-foreground/25 text-foreground text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-colors"
+              >
+                {workspaces.map((ws) => (
+                  <option key={ws} value={ws} className="bg-card text-foreground">
+                    {ws}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2.5" />
+            </div>
           )}
           <Button
             variant="outline"
             size="sm"
             onClick={() => fetchMemories(true)}
             disabled={loading}
-            className="h-8 gap-1.5 text-xs cursor-pointer"
+            className="h-8 gap-1.5 text-xs rounded-full border-border/80 cursor-pointer"
           >
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -208,7 +269,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
         <div className="p-4 sm:p-5 rounded-[calc(1rem-2px)] bg-card border border-border/50 space-y-4">
           {/* Filter Controls */}
           <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-border/70 text-xs">
-            <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5 text-[11px]">
+            <div className="inline-flex items-center max-w-full overflow-x-auto rounded-full border border-border bg-muted/40 p-0.5 text-[11px]">
               {(
                 [
                   { id: "all", label: "All" },
@@ -235,36 +296,42 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
               ))}
             </div>
 
-            <select
-              value={competitorFilter}
-              onChange={(e) => {
-                setCompetitorFilter(e.target.value)
-                setOffset(0)
-              }}
-              aria-label="Filter by competitor"
-              className="h-8 px-2.5 rounded-md border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-            >
-              <option value="all">All competitors</option>
-              {competitors.map((comp) => (
-                <option key={comp} value={comp}>
-                  {comp}
-                </option>
-              ))}
-            </select>
+            <div className="relative inline-flex items-center">
+              <select
+                value={competitorFilter}
+                onChange={(e) => {
+                  setCompetitorFilter(e.target.value)
+                  setOffset(0)
+                }}
+                aria-label="Filter by competitor"
+                className="appearance-none h-8 pl-3.5 pr-8 rounded-full border border-border/80 bg-muted/30 hover:border-foreground/25 text-foreground text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-colors"
+              >
+                <option value="all" className="bg-card text-foreground">All competitors</option>
+                {competitors.map((comp) => (
+                  <option key={comp} value={comp} className="bg-card text-foreground">
+                    {comp}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2.5" />
+            </div>
 
-            <select
-              value={dateRange}
-              onChange={(e) => {
-                setDateRange(e.target.value as any)
-                setOffset(0)
-              }}
-              aria-label="Filter by date range"
-              className="h-8 px-2.5 rounded-md border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-            >
-              <option value="all">All dates</option>
-              <option value="7d">Last 7 days</option>
-              <option value="30d">Last 30 days</option>
-            </select>
+            <div className="relative inline-flex items-center">
+              <select
+                value={dateRange}
+                onChange={(e) => {
+                  setDateRange(e.target.value as any)
+                  setOffset(0)
+                }}
+                aria-label="Filter by date range"
+                className="appearance-none h-8 pl-3.5 pr-8 rounded-full border border-border/80 bg-muted/30 hover:border-foreground/25 text-foreground text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-colors"
+              >
+                <option value="all" className="bg-card text-foreground">All dates</option>
+                <option value="7d" className="bg-card text-foreground">Last 7 days</option>
+                <option value="30d" className="bg-card text-foreground">Last 30 days</option>
+              </select>
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2.5" />
+            </div>
 
             <span className="ml-auto text-[11px] font-mono text-muted-foreground">
               {total} {total === 1 ? "record" : "records"}
@@ -319,10 +386,91 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
             </div>
           )}
 
+          {/* Previous Advisor Conversations */}
+          {savedConversations.length > 0 && (
+            <div className="p-3.5 rounded-xl border border-border/80 bg-background/60 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <MessageSquare className="h-3.5 w-3.5 text-[#D95D39]" />
+                  <span>Previous Advisor Conversations</span>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {savedConversations.length} {savedConversations.length === 1 ? "thread" : "threads"}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {savedConversations.slice(0, 3).map((conv) => {
+                  const lastUserMsg = [...conv.messages].reverse().find((m) => m.role === "user")
+                  const lastAdvisorMsg = [...conv.messages].reverse().find((m) => m.role === "advisor")
+                  const linkedReport = reports.find((r) => r.id === conv.reportId) || matchingReport
+                  return (
+                    <div
+                      key={conv.reportId}
+                      className="p-3 rounded-xl border border-border/70 bg-card/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="font-medium text-foreground truncate">
+                          {lastUserMsg?.content || `Advisor session for ${conv.businessName}`}
+                        </div>
+                        {lastAdvisorMsg && (
+                          <p className="text-[11px] text-muted-foreground line-clamp-1">
+                            {lastAdvisorMsg.content.replace(/[#*`]/g, "")}
+                          </p>
+                        )}
+                        <div className="text-[10px] font-mono text-muted-foreground">
+                          Updated {formatDateTime(conv.updatedAt)} · {conv.messages.length} messages
+                        </div>
+                      </div>
+                      <Link
+                        href={`/advisor/${conv.reportId}`}
+                        onClick={() => {
+                          if (linkedReport) {
+                            stashAdvisorReport(linkedReport)
+                          }
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full border border-border/80 bg-muted/30 hover:border-[#D95D39]/50 hover:text-foreground text-[11px] font-medium text-foreground shrink-0 transition-colors"
+                      >
+                        <span>Continue chat</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Memory Items */}
           {available && items.length === 0 && !loading && !errorMsg && (
-            <div className="p-6 text-center text-xs text-muted-foreground border border-border/60 rounded-lg bg-muted/20">
-              No retained memories match these filters yet. Run an audit or rate an advisor recommendation to populate workspace memory.
+            <div className="p-6 text-center text-xs text-muted-foreground border border-border/60 rounded-xl bg-muted/20 space-y-3">
+              <p>
+                No retained memories match these filters yet. Run an audit or rate an advisor recommendation to populate workspace memory.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {typeFilter !== "all" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTypeFilter("all")
+                      setOffset(0)
+                    }}
+                    className="h-8 px-3.5 rounded-full text-xs cursor-pointer"
+                  >
+                    Show all memories
+                  </Button>
+                )}
+                {matchingReport && (
+                  <Button
+                    size="sm"
+                    isLoading={syncing}
+                    onClick={handleSyncAuditToMemory}
+                    className="h-8 px-4 rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] text-xs cursor-pointer"
+                  >
+                    Sync {matchingReport.businessName} audit to memory
+                  </Button>
+                )}
+              </div>
             </div>
           )}
 
@@ -367,23 +515,34 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
 
                   <p className="text-xs text-foreground/90 leading-relaxed">{item.summary}</p>
 
-                  {item.sourceUrls.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/50">
-                      <span className="text-[10px] font-mono text-muted-foreground">Sources:</span>
-                      {item.sourceUrls.map((url, uidx) => (
-                        <a
-                          key={uidx}
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground hover:text-foreground underline underline-offset-2"
-                        >
-                          <ExternalLink className="h-2.5 w-2.5" />
-                          <span className="truncate max-w-[220px]">{url}</span>
-                        </a>
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const cleanUrls = sanitizeSourceUrlList(item.sourceUrls)
+                    if (cleanUrls.length === 0) return null
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50">
+                        <span className="text-[10px] font-mono text-muted-foreground mr-0.5">Sources:</span>
+                        {cleanUrls.map((url, uidx) => {
+                          let label = url
+                          try {
+                            label = new URL(url).hostname.replace(/^www\./, "")
+                          } catch {}
+                          return (
+                            <a
+                              key={uidx}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={url}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-border/70 bg-muted/30 text-[10px] font-mono text-muted-foreground hover:text-foreground hover:border-[#D95D39]/50 transition-colors"
+                            >
+                              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                              <span className="truncate max-w-[200px]">{label}</span>
+                            </a>
+                          )
+                        })}
+                      </div>
+                    )
+                  })()}
                 </div>
               ))}
             </div>
@@ -397,7 +556,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                 size="sm"
                 disabled={offset === 0 || loading}
                 onClick={() => setOffset(Math.max(0, offset - limit))}
-                className="h-7 text-xs cursor-pointer"
+                className="h-7 px-3 rounded-full text-xs cursor-pointer"
               >
                 Previous
               </Button>
@@ -409,7 +568,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                 size="sm"
                 disabled={!hasMore || loading}
                 onClick={() => setOffset(offset + limit)}
-                className="h-7 text-xs cursor-pointer"
+                className="h-7 px-3 rounded-full text-xs cursor-pointer"
               >
                 Next
               </Button>

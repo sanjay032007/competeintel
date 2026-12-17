@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { ensureCompetitorBank, getCompetitorBankId, getHindsightClient } from "./client";
+import { normalizeCleanSourceUrl } from "../sourceUrls";
 
 export type ExtractedSchemaType = "scraped" | "local";
 
@@ -114,17 +115,9 @@ export function extractSourceUrls(
   const urls = new Set<string>();
 
   const addIfValid = (raw?: string) => {
-    if (!raw || typeof raw !== "string") return;
-    const trimmed = raw.trim();
-    if (!trimmed) return;
-    try {
-      const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-      const parsed = new URL(normalized);
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        urls.add(parsed.toString());
-      }
-    } catch {
-      // Ignore malformed URL
+    const clean = normalizeCleanSourceUrl(raw);
+    if (clean) {
+      urls.add(clean);
     }
   };
 
