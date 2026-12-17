@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
-import { useRouter } from "next/navigation"
+import { useState, useEffect, useMemo, Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Navbar from "@/components/navbar"
 import { AuditReport } from "@/lib/mockData"
 import LandingView from "@/components/landing-view"
@@ -48,8 +48,9 @@ interface DisplayAuditReport extends AuditReport {
   runCount?: number
 }
 
-export default function Home() {
+function HomeContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { user, isLoading: isAuthLoading } = useAuth()
   // Start with fresh reports state by default
   const [reports, setReports] = useState<AuditReport[]>([])
@@ -140,7 +141,7 @@ export default function Home() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search)
-      const reportId = params.get("report")
+      const reportId = null // Handled reactively via searchParams below
       if (reportId) {
         const stashed = retrieveAdvisorReport(reportId)
         if (stashed) {
@@ -179,7 +180,23 @@ export default function Home() {
     setReports(prev => [newReport, ...prev])
     setSelectedReport(newReport)
     setIsWizardOpen(false)
+    router.push(`/?report=${newReport.id}`)
   }
+
+  // Reactively sync selectedReport when ?report=... changes via Navbar, Dashboard, or Back navigation
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const reportId = searchParams.get("report")
+    if (reportId) {
+      const stashed = retrieveAdvisorReport(reportId)
+      if (stashed) {
+        setReports(prev => prev.some(r => r.id === stashed.id) ? prev : [stashed, ...prev])
+        setSelectedReport(stashed)
+      }
+    } else {
+      setSelectedReport(null)
+    }
+  }, [searchParams])
 
   // Count total competitors across all reports
   const totalCompetitorsCount = reports.reduce((acc, r) => acc + Math.max(0, r.competitors.length - 1), 0)
@@ -221,22 +238,15 @@ export default function Home() {
   }, [filteredReports])
 
   // Determine whether to display the Landing Page (only for logged-out visitors with 0 audit history)
-  const [showDashboard, setShowDashboard] = useState(false)
+  const showDashboard = searchParams.get("view") === "dashboard"
 
   useEffect(() => {
     if (typeof window === "undefined") return
-    const syncViewFromUrl = () => {
-      const params = new URLSearchParams(window.location.search)
-      if (params.get("code")) {
-        window.location.replace(`/api/auth/callback${window.location.search}`)
-        return
-      }
-      setShowDashboard(params.get("view") === "dashboard")
+    const oauthCode = searchParams.get("code")
+    if (oauthCode) {
+      window.location.replace(`/api/auth/callback${window.location.search}`)
     }
-    syncViewFromUrl()
-    window.addEventListener("popstate", syncViewFromUrl)
-    return () => window.removeEventListener("popstate", syncViewFromUrl)
-  }, [])
+  }, [searchParams])
 
   const isFirstTimeVisitor = !showDashboard
 
@@ -250,7 +260,10 @@ export default function Home() {
         {selectedReport ? (
           <LazyComparisonView
             report={selectedReport}
-            onBack={() => setSelectedReport(null)}
+            onBack={() => {
+              setSelectedReport(null)
+              router.push("/?view=dashboard")
+            }}
           />
         ) : isFirstTimeVisitor ? (
           <LandingView onStartAudit={handleStartAudit} />
@@ -265,7 +278,11 @@ export default function Home() {
             hasUsedFreeAudit={hasUsedFreeAudit}
             user={user}
             onStartAudit={handleStartAudit}
-            onSelectReport={(report: AuditReport) => setSelectedReport(report)}
+            onSelectReport={(report: AuditReport) => {
+              stashAdvisorReport(report)
+              setSelectedReport(report)
+              router.push(`/?report=${report.id}`)
+            }}
             onOpenAuth={() => setIsAuthModalOpen(true)}
           />
         )}
@@ -304,5 +321,14 @@ export default function Home() {
         />
       )}
     </main>
+  )
+}
+
+
+export default function Home() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <HomeContent />
+    </Suspense>
   )
 }

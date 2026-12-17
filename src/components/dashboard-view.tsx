@@ -1,10 +1,11 @@
 "use client"
 
 import React, { useRef } from "react"
+import Link from "next/link"
 import { motion, useReducedMotion } from "framer-motion"
 import { AuditReport } from "@/lib/mockData"
 import { Button } from "@/components/ui/button"
-import { Plus, Search, ShieldCheck, CheckCircle2, MessageSquare, AlertCircle, LogIn, ArrowUpRight } from "lucide-react"
+import { Plus, Search, AlertCircle, LogIn, ArrowUpRight, ArrowLeft } from "lucide-react"
 import { formatDate, formatDateTime } from "@/lib/utils"
 import { MOTION } from "@/lib/motion"
 import { Footer } from "@/components/footer"
@@ -51,28 +52,43 @@ export default function DashboardView({
   return (
     <div className="space-y-6">
       {/* Header Row */}
-      <div className="flex items-center justify-between gap-4 pb-4 border-b border-border">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">Audits</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">Competitor intelligence reports and positioning matrices</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/80">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              <span>Overview</span>
+            </Link>
+            <span className="text-border">·</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#D95D39]">
+              Workspace
+            </span>
+          </div>
+          <h1 className="font-serif-header text-2xl sm:text-3xl font-semibold text-foreground tracking-tight">
+            Audits &amp; Intelligence
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Competitor positioning matrices, extracted pricing, and workspace memory
+          </p>
         </div>
         <Button
           onClick={onStartAudit}
-          className="group gap-2.5 h-10 px-5 rounded-full cursor-pointer shadow-sm active:scale-[0.98] transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="group gap-2 h-10 px-5 rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] cursor-pointer shadow-sm active:scale-[0.98] transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] self-start sm:self-auto"
         >
+          <Plus className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-90" />
           <span>New audit</span>
-          <span className="w-5 h-5 rounded-full bg-white/20 dark:bg-black/20 flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105">
-            <Plus className="h-3.5 w-3.5" />
-          </span>
         </Button>
       </div>
 
       {/* Compact Stats Row with Double-Bezel Architecture */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         {[
-          { label: "Audits completed", val: reports.length },
-          { label: "Websites indexed", val: totalCompetitorsCount + reports.length },
-          { label: "Search grounding", val: "Active" }
+          { label: "Audits completed", val: reports.length, dot: "bg-[#D95D39]" },
+          { label: "Websites indexed", val: totalCompetitorsCount + reports.length, dot: "bg-[#C89B3C]" },
+          { label: "Search grounding", val: "Active", dot: "bg-emerald-500 animate-pulse" }
         ].map((stat, sidx) => (
           <motion.div
             key={sidx}
@@ -82,9 +98,16 @@ export default function DashboardView({
             transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1], delay: sidx * 0.06 }}
             className="p-1 rounded-2xl border border-border/80 bg-muted/20 transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-foreground/25 hover:shadow-2xs card-scroll-reveal"
           >
-            <div className="p-3.5 sm:p-4 rounded-[calc(1rem-2px)] bg-card border border-border/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-              <div className="text-xs text-muted-foreground">{stat.label}</div>
-              <div className="text-xl sm:text-2xl font-semibold text-foreground mt-1">{stat.val}</div>
+            <div className="p-4 sm:p-5 rounded-[calc(1rem-2px)] bg-card border border-border/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                  {stat.label}
+                </div>
+                <div className="text-xl sm:text-2xl font-semibold text-foreground mt-1.5 tracking-tight">
+                  {stat.val}
+                </div>
+              </div>
+              <span className={`h-2 w-2 rounded-full ${stat.dot}`} />
             </div>
           </motion.div>
         ))}
@@ -180,19 +203,17 @@ export default function DashboardView({
           /* Clean Empty State */
           <div className="p-1.5 rounded-2xl border border-border/80 bg-muted/20 shadow-xs">
             <div className="p-10 sm:p-14 text-center rounded-[calc(1rem-2px)] border border-border/50 bg-card space-y-3">
-              <div className="text-sm font-semibold text-foreground">No audits yet</div>
+              <div className="font-serif-header text-lg font-semibold text-foreground">No audits yet</div>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                Start your first audit to discover competitors, extract product positioning, and view side-by-side matrices.
+                Run an audit to discover competitors, extract verified pricing and positioning, and build your workspace memory.
               </p>
               <div className="pt-2">
                 <Button
                   onClick={onStartAudit}
-                  className="group gap-2.5 h-10 px-5 rounded-full cursor-pointer shadow-sm active:scale-[0.98] transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="group gap-2 h-10 px-5 rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] cursor-pointer shadow-sm active:scale-[0.98] transition-all duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                 >
+                  <Plus className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-90" />
                   <span>New audit</span>
-                  <span className="w-5 h-5 rounded-full bg-white/20 dark:bg-black/20 flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105">
-                    <Plus className="h-3.5 w-3.5" />
-                  </span>
                 </Button>
               </div>
             </div>

@@ -157,7 +157,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
     <section className="space-y-3 pt-4" aria-label="Memory Explorer">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
+          <h2 className="font-serif-header text-base sm:text-lg font-semibold text-foreground flex items-center gap-2">
             <History className="h-4 w-4 text-[#D95D39]" />
             <span>Memory Explorer</span>
           </h2>
@@ -208,20 +208,32 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
         <div className="p-4 sm:p-5 rounded-[calc(1rem-2px)] bg-card border border-border/50 space-y-4">
           {/* Filter Controls */}
           <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-border/70 text-xs">
-            <select
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value as any)
-                setOffset(0)
-              }}
-              aria-label="Filter by memory type"
-              className="h-8 px-2.5 rounded-md border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-            >
-              <option value="all">All memories</option>
-              <option value="observation">Observations</option>
-              <option value="change">Detected changes</option>
-              <option value="feedback">User feedback</option>
-            </select>
+            <div className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5 text-[11px]">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "observation", label: "Observations" },
+                  { id: "change", label: "Changes" },
+                  { id: "feedback", label: "Feedback" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setTypeFilter(tab.id)
+                    setOffset(0)
+                  }}
+                  className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                    typeFilter === tab.id
+                      ? "bg-[#D95D39] text-[#FAF6F0] font-medium"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
             <select
               value={competitorFilter}
@@ -261,7 +273,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
 
           {/* Historical Strategy Insights (Reflect) */}
           {insights && (
-            <div className="p-3 rounded-lg border border-border bg-muted/25 space-y-1">
+            <div className="p-3.5 rounded-xl border border-[#D95D39]/25 bg-[#D95D39]/5 space-y-1">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#D95D39]">
                 Historical Strategy Insights
               </div>
@@ -319,7 +331,13 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-xl border border-border bg-background/70 space-y-2 text-xs"
+                  className={`p-3.5 rounded-xl border border-border bg-background/70 border-l-2 space-y-2 text-xs transition-colors hover:border-foreground/20 ${
+                    item.kind === "change"
+                      ? "border-l-[#D95D39]"
+                      : item.kind === "observation"
+                      ? "border-l-[#C89B3C]"
+                      : "border-l-emerald-500"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">

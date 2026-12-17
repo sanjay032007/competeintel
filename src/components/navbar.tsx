@@ -37,7 +37,7 @@ export default function Navbar() {
 
   const { user, isLoading, logout } = useAuth()
 
-  // Initialize theme (defaults to Matte Warm Dark unless user explicitly chose light)
+  // Initialize theme & keep in sync with documentElement.classList (e.g., footer theme toggle)
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme")
     const isDark = savedTheme !== "light"
@@ -49,6 +49,12 @@ export default function Navbar() {
       document.documentElement.classList.remove("dark")
       setDarkMode(false)
     }
+
+    const observer = new MutationObserver(() => {
+      setDarkMode(document.documentElement.classList.contains("dark"))
+    })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+    return () => observer.disconnect()
   }, [])
 
   // Track scroll depth for subtle glass elevation
@@ -128,7 +134,8 @@ export default function Navbar() {
   }, [pathname])
 
   const toggleTheme = () => {
-    if (darkMode) {
+    const isCurrentlyDark = document.documentElement.classList.contains("dark")
+    if (isCurrentlyDark) {
       document.documentElement.classList.remove("dark")
       localStorage.setItem("theme", "light")
       setDarkMode(false)

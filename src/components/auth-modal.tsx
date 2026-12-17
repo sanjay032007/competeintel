@@ -5,19 +5,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/authContext";
 import { Button } from "@/components/ui/button";
 import {
-  Cpu,
   Mail,
   Lock,
   User,
-  ArrowRight,
   Eye,
   EyeOff,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   CheckCircle2,
   X
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -180,8 +178,14 @@ export default function AuthModal({
         </button>
 
         {/* Header */}
-        <div className="space-y-1">
-          <h2 className="text-base font-semibold text-foreground tracking-tight">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <BrandLogo className="h-4 w-4 text-foreground" />
+            <span className="font-serif-header font-semibold text-xs text-foreground tracking-tight">
+              CompeteIntel
+            </span>
+          </div>
+          <h2 className="font-serif-header text-lg font-semibold text-foreground tracking-tight">
             {title}
           </h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -190,16 +194,16 @@ export default function AuthModal({
         </div>
 
         {/* Mode Switcher Tabs */}
-        <div className="grid grid-cols-2 p-0.5 rounded-md border border-border bg-muted/40 text-xs">
+        <div className="grid grid-cols-2 p-1 rounded-full border border-border bg-muted/40 text-xs">
           <button
             type="button"
             onClick={() => {
               setMode("login");
               setError(null);
             }}
-            className={`py-1.5 rounded text-xs transition-all duration-120 cursor-pointer font-medium active:scale-[0.98] ${
+            className={`py-1.5 rounded-full text-xs transition-all duration-120 cursor-pointer font-medium active:scale-[0.98] ${
               mode === "login"
-                ? "bg-card text-foreground border border-border shadow-2xs"
+                ? "bg-[#D95D39] text-[#FAF6F0] shadow-2xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -211,9 +215,9 @@ export default function AuthModal({
               setMode("signup");
               setError(null);
             }}
-            className={`py-1.5 rounded text-xs transition-all duration-120 cursor-pointer font-medium active:scale-[0.98] ${
+            className={`py-1.5 rounded-full text-xs transition-all duration-120 cursor-pointer font-medium active:scale-[0.98] ${
               mode === "signup"
-                ? "bg-card text-foreground border border-border shadow-2xs"
+                ? "bg-[#D95D39] text-[#FAF6F0] shadow-2xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -328,7 +332,7 @@ export default function AuthModal({
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="w-full gap-2 h-9 rounded-md text-xs font-medium mt-1 cursor-pointer active:scale-[0.98] transition-all duration-120 shadow-xs"
+            className="w-full gap-2 h-9 rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] text-xs font-medium mt-1 cursor-pointer active:scale-[0.98] transition-all duration-120 shadow-xs"
           >
             {isSubmitting ? (
               <>

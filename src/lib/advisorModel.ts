@@ -3,6 +3,7 @@ import { searchWeb, type SearchSource } from "./tavilySearch";
 import { getGroundedContext } from "./geminiSearch";
 import { createNebiusChatCompletion, stripReasoning, type NebiusMessage } from "./nebius";
 import { getModelsForRole, getToolCallMode } from "./nebiusConfig";
+import { formatAuditProvenanceInventory } from "./hindsight/provenance";
 
 export interface AdvisorResponse {
   answer: string;
@@ -232,8 +233,13 @@ CRITICAL RULES ON AUDITED, THIN, AND UNVERIFIED DATA:
 2. THIN DATA (LIMITED AUDIT DATA): When a competitor scraped successfully but returned thin or empty fields (e.g. pricing, dishes, or key features show 'Not publicly listed' or empty), treat this with the same strict hedging as unreachable sites. You MUST NOT invent, guess, or hallucinate specific menu items, dish names, pricing numbers, or proprietary features for that competitor. You must explicitly state upfront that your direct audit data for that competitor is limited because those details were not publicly listed on their website. If you reference general market knowledge or web search context for them, you MUST explicitly label it: 'Based on general web research...' or 'While our audit data on their specific menu is limited, general market research indicates...'. NEVER present unverified specifics as grounded audit findings.
 3. UNREACHABLE SITES (INSUFFICIENT DATA): If a competitor's website was unreachable, explicitly state that website data is unavailable. Never guess or fabricate specific pricing, features, or positioning.
 4. UNVERIFIED COMPANIES (NOT IN AUDIT): For companies not in the audit at all, you must clearly state that they were not part of the audit, and label any insights as general market information.
-5. HISTORICAL COMPETITOR MEMORIES (Hindsight): When HISTORICAL COMPETITOR MEMORIES or DETECTED COMPETITOR CHANGES are provided, use them to explain what changed (pricing increases/decreases, feature additions/removals, positioning shifts), identify trends, explain strategic implications for the user's business, and recommend actionable responses. Always cite source URLs when available, note that observation dates reflect when snapshots were recorded (not necessarily the exact competitor launch date), and clearly distinguish current verified facts, dated historical observations, and inferred strategic recommendations.
-6. USER FEEDBACK & PREFERENCES: When USER FEEDBACK & PREFERENCES are provided, respect prior user corrections, avoid repeating recommendations the user explicitly marked not helpful/rejected, and clearly distinguish user preferences from verified competitor facts.`;
+5. HISTORICAL COMPETITOR MEMORIES (Hindsight): When HISTORICAL COMPETITOR MEMORIES or DETECTED COMPETITOR CHANGES are provided, use them to explain what changed, identify trends, explain strategic implications, and recommend actionable responses. When asked what you remember from Hindsight / past audits, cite ONLY actual records listed under HISTORICAL COMPETITOR MEMORIES (including their Memory/Document ID, competitor name, observation recorded timestamp, and source URLs). Explicitly distinguish when an observation was recorded from when the underlying event occurred. NEVER construct a Hindsight memory or company-history timeline from external web search. If no relevant Hindsight memory exists, explicitly state so.
+6. USER FEEDBACK & PREFERENCES: When USER FEEDBACK & PREFERENCES are provided, respect prior user corrections, avoid repeating recommendations the user explicitly marked not helpful/rejected, and clearly distinguish user preferences from verified competitor facts.
+7. EVIDENCE PROVENANCE & AUDIT GAPS:
+   - AUDIT VS. EXTERNAL RESEARCH: Only facts explicitly present in EXTRACTED COMPETITOR AUDIT MATRIX / AUDIT PROVENANCE & MISSING FIELDS INVENTORY may be labeled as Verified Audit Data (citing their audit source URLs/domains). Any facts obtained from search_web (Tavily) or deep_search (Google Grounding) MUST be labeled External Web Research with their URLs, never as audit data.
+   - EVIDENCE-BACKED RECOMMENDATIONS: Separate Verified Audit Facts, Historical Observations, External Web Research, and Strategic Inferences/Assumptions. Never claim recommendations or inferences are verified competitor facts.
+   - MISSING AUDIT INFORMATION: When asked what information is missing, inspect AUDIT PROVENANCE & MISSING FIELDS INVENTORY and report ONLY the actual missing/unlisted fields and source coverage gaps. Distinguish missing/unlisted extraction data from verified absence of a product or feature. Never invent audit gaps.
+   - MEMORY INFLUENCE ATTRIBUTION: Only cite a memory ID as influencing a recommendation if it actually appeared in HISTORICAL COMPETITOR MEMORIES, DETECTED COMPETITOR CHANGES, or USER FEEDBACK & PREFERENCES and directly informed that recommendation. Include its ID, timestamp, source URLs, and which recommendation it influenced.`;
 
   if (toolCallMode === "json") {
     systemPrompt += `\n\nTOOL CALLING IN JSON ACTION MODE:
@@ -295,8 +301,13 @@ The website for ${matchedUnreachable.map((c) => c.name).join(", ")} was unreacha
     contextBlock += `--- INITIAL SEARCH CONTEXT ---\n${initialGrounded.text}\n\n`;
   }
 
+  const auditProvenanceInventory = formatAuditProvenanceInventory(competitorData);
+  if (auditProvenanceInventory) {
+    contextBlock += `\n${auditProvenanceInventory}\n`;
+  }
+
   if (competitorData) {
-    contextBlock += `--- VERIFIED COMPETITOR DATA (Extracted Audit Matrix) ---\n${competitorData}\n`;
+    contextBlock += `\n--- VERIFIED COMPETITOR DATA (Extracted Audit Matrix) ---\n${competitorData}\n`;
   }
 
   if (historicalMemoryContext && historicalMemoryContext.trim()) {

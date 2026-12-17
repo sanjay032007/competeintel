@@ -13,6 +13,7 @@ import {
   type DetectedCompetitorChange,
 } from "@/lib/hindsight/changes";
 import { recallFeedbackContext } from "@/lib/hindsight/feedback";
+import { extractAuditProvenance } from "@/lib/hindsight/provenance";
 import { z } from "zod";
 
 const AdvisorChatSchema = z.object({
@@ -71,19 +72,11 @@ export async function POST(req: NextRequest) {
     });
 
     if (resolvedWorkspace) {
-      const [recalled, historicalSnapshots, feedbackRes] = await Promise.all([
-        recallHistoricalContext({
+      const [historicalSnapshots, feedbackRes] = await Promise.all([
+        fetchHistoricalSnapshotsForWorkspace({
           userId: user.id,
           workspaceKey: resolvedWorkspace,
-          question,
-          auditedCompanies,
         }),
-        competitorData
-          ? fetchHistoricalSnapshotsForWorkspace({
-              userId: user.id,
-              workspaceKey: resolvedWorkspace,
-            })
-          : Promise.resolve([]),
         recallFeedbackContext({
           userId: user.id,
           workspaceKey: resolvedWorkspace,
@@ -91,6 +84,14 @@ export async function POST(req: NextRequest) {
           competitors: auditedCompanies,
         }),
       ]);
+
+      const recalled = await recallHistoricalContext({
+        userId: user.id,
+        workspaceKey: resolvedWorkspace,
+        question,
+        auditedCompanies,
+        knownSnapshots: historicalSnapshots,
+      });
 
       historicalMemoryContext = recalled.formattedContext;
       recalledMemories = recalled.memories;
@@ -111,6 +112,8 @@ export async function POST(req: NextRequest) {
         }
       }
     }
+
+    const auditProvenance = extractAuditProvenance(competitorData);
 
     const combinedHistoricalContext = [historicalMemoryContext, detectedChangesContext, feedbackContext]
       .filter(Boolean)
@@ -145,6 +148,7 @@ export async function POST(req: NextRequest) {
         recalledMemories: recalledMemories.slice(0, 6),
         detectedChangesCount: detectedChanges.length,
         detectedChanges: detectedChanges.slice(0, 10),
+        auditProvenance,
       });
     }
 
@@ -201,6 +205,7 @@ export async function POST(req: NextRequest) {
       recalledMemories: recalledMemories.slice(0, 6),
       detectedChangesCount: detectedChanges.length,
       detectedChanges: detectedChanges.slice(0, 10),
+      auditProvenance,
     });
   } catch (error: any) {
     console.error("Error in /api/advisor-chat:", error);

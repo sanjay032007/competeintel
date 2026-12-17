@@ -7,7 +7,6 @@ import { useAuth } from "@/lib/authContext";
 import Navbar from "@/components/navbar";
 import { Button } from "@/components/ui/button";
 import {
-  Cpu,
   Mail,
   Lock,
   User,
@@ -16,10 +15,9 @@ import {
   EyeOff,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   CheckCircle2,
-  Compass
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -168,50 +166,57 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 sm:p-8 space-y-5">
-      {/* Header */}
-      <div className="space-y-1 text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          {mode === "login" ? "Sign in" : "Create account"}
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          {mode === "login"
-            ? "Enter your credentials to access your audit reports."
-            : "Sign up to track competitors and run full audits."}
-        </p>
-      </div>
+    <div className="w-full max-w-md p-1.5 rounded-3xl border border-border/80 bg-muted/20 shadow-lg">
+      <div className="w-full rounded-[calc(1.5rem-3px)] border border-border/60 bg-card p-6 sm:p-8 space-y-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+        {/* Header */}
+        <div className="space-y-1.5 text-center">
+          <div className="flex items-center justify-center gap-2 pb-1">
+            <BrandLogo className="h-5 w-5 text-foreground" />
+            <span className="font-serif-header font-semibold text-base text-foreground tracking-tight">
+              CompeteIntel
+            </span>
+          </div>
+          <h1 className="font-serif-header text-2xl font-semibold tracking-tight text-foreground">
+            {mode === "login" ? "Welcome back" : "Create account"}
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {mode === "login"
+              ? "Sign in to access your competitive audits and workspace memory."
+              : "Create an account to track competitors and run full audits."}
+          </p>
+        </div>
 
-      {/* Mode Switcher Tabs */}
-      <div className="grid grid-cols-2 p-1 rounded-md bg-muted text-xs font-medium">
-        <button
-          type="button"
-          onClick={() => {
-            setMode("login");
-            setError(null);
-          }}
-          className={`py-1.5 rounded transition-colors cursor-pointer ${
-            mode === "login"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMode("signup");
-            setError(null);
-          }}
-          className={`py-1.5 rounded transition-colors cursor-pointer ${
-            mode === "signup"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Create account
-        </button>
-      </div>
+        {/* Mode Switcher Tabs */}
+        <div className="grid grid-cols-2 p-1 rounded-full border border-border bg-muted/40 text-xs font-medium">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("login");
+              setError(null);
+            }}
+            className={`py-1.5 rounded-full transition-all cursor-pointer ${
+              mode === "login"
+                ? "bg-[#D95D39] text-[#FAF6F0] shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("signup");
+              setError(null);
+            }}
+            className={`py-1.5 rounded-full transition-all cursor-pointer ${
+              mode === "signup"
+                ? "bg-[#D95D39] text-[#FAF6F0] shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Create account
+          </button>
+        </div>
 
       {/* Status Banners */}
       {error && (
@@ -250,11 +255,12 @@ function LoginFormContent() {
       </Button>
 
       {/* Visual Divider */}
-      <div className="relative flex items-center justify-center">
-        <div className="border-t border-border w-full" />
-        <span className="bg-card px-2 text-xs text-muted-foreground shrink-0">
+      <div className="flex items-center gap-3">
+        <div className="border-t border-border flex-1" />
+        <span className="text-xs text-muted-foreground shrink-0 font-mono">
           or
         </span>
+        <div className="border-t border-border flex-1" />
       </div>
 
       {/* Auth Form */}
@@ -320,7 +326,7 @@ function LoginFormContent() {
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="w-full gap-2 rounded-md h-9 bg-primary text-primary-foreground cursor-pointer text-xs font-medium hover:bg-primary/90 transition-colors mt-2"
+          className="w-full gap-2 rounded-full h-10 bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] cursor-pointer text-xs font-medium transition-colors mt-2"
         >
           {isSubmitting ? (
             <>
@@ -335,6 +341,7 @@ function LoginFormContent() {
           )}
         </Button>
       </form>
+      </div>
     </div>
   );
 }

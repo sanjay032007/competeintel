@@ -46,6 +46,7 @@ function formatAuditContext(report: AuditReport): string {
       const fields = [
         `[${isTarget ? "TARGET BUSINESS" : `COMPETITOR #${i + 1}`}: ${c.name}]`,
         c.domain ? `- Domain: ${c.domain}` : null,
+        c.domain ? `- Source URLs: https://${c.domain.replace(/^https?:\/\//, "")}` : null,
         `- Audit Status: THIN DATA / LIMITED AUDIT DATA (Website scraped successfully, but published pricing/features are largely empty, unlisted, or restricted)`,
         `- Note: Limited audit data was extracted for this competitor. You must explicitly acknowledge that direct audit data is limited rather than guessing or inventing specific pricing, menu items, dishes, or product features. If discussing this competitor, clearly state that audit data is limited, or explicitly cite general web research if general public knowledge is referenced.`,
         c.productSummary ? `- Product Summary: ${c.productSummary}` : null,
@@ -64,6 +65,7 @@ function formatAuditContext(report: AuditReport): string {
     const fields = [
       `[${isTarget ? "TARGET BUSINESS" : `COMPETITOR #${i + 1}`}: ${c.name}]`,
       c.domain ? `- Domain: ${c.domain}` : null,
+      c.domain ? `- Source URLs: https://${c.domain.replace(/^https?:\/\//, "")}` : null,
       `- Audit Status: VERIFIED / FULLY POPULATED DATA`,
       c.productSummary ? `- Product Summary: ${c.productSummary}` : null,
       c.pricing ? `- Pricing: ${c.pricing}` : null,

@@ -309,17 +309,17 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
             variant="outline"
             size="icon"
             onClick={onBack}
-            className="group h-9 w-9 shrink-0 cursor-pointer active:scale-[0.96] transition-all duration-[120ms] hover:border-foreground/20"
+            className="group h-9 w-9 rounded-full shrink-0 cursor-pointer active:scale-[0.96] transition-all duration-[120ms] hover:border-foreground/25"
             aria-label="Back to audits"
           >
             <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-x-0.5" />
           </Button>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            <h1 className="font-serif-header text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
               {report.businessName}
             </h1>
-            <p className="text-xs text-muted-foreground">
-              Audit report · {report.competitors.length} competitors found
+            <p className="text-xs text-muted-foreground font-mono">
+              {report.competitors.length} competitors · {report.scale || "startup"} · {report.schemaType || "scraped"}
             </p>
           </div>
         </div>

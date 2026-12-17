@@ -5,8 +5,12 @@ import { ThumbsUp, ThumbsDown, Check, History } from "lucide-react"
 
 export interface AdvisorMemoryInfluence {
   id: string
+  documentId?: string
+  competitorName?: string
   text: string
   occurredAt?: string | null
+  sourceUrls?: string[]
+  relevance?: string
 }
 
 export interface AdvisorDetectedChangePreview {
@@ -192,10 +196,19 @@ export function AdvisorFeedbackBar({
               <div className="font-mono text-[10px] uppercase text-foreground">
                 Recalled Observations
               </div>
-              {recalledMemories.slice(0, 3).map((m, i) => (
-                <div key={i} className="text-muted-foreground leading-snug truncate">
-                  • {m.occurredAt ? `[${m.occurredAt.slice(0, 10)}] ` : ""}
-                  {m.text}
+              {recalledMemories.slice(0, 4).map((m, i) => (
+                <div key={i} className="text-muted-foreground leading-snug space-y-0.5">
+                  <div className="truncate">
+                    • <span className="font-mono text-[10px] text-foreground">{m.documentId || m.id}</span>{" "}
+                    {m.competitorName ? `(${m.competitorName}) ` : ""}
+                    {m.occurredAt ? `[${m.occurredAt.slice(0, 10)}] ` : ""}
+                    {m.text}
+                  </div>
+                  {m.sourceUrls && m.sourceUrls.length > 0 && (
+                    <div className="pl-3 text-[10px] font-mono text-muted-foreground/80 truncate">
+                      Source: {m.sourceUrls.join(", ")}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
