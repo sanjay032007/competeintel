@@ -181,6 +181,7 @@ function HomeContent() {
     setSelectedReport(newReport)
     setIsWizardOpen(false)
     if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("competeintel:audits-updated"))
       window.history.pushState(null, "", `/?report=${encodeURIComponent(newReport.id)}`)
     }
     // Persist to cross-browser cloud store in background
@@ -191,13 +192,23 @@ function HomeContent() {
     }).catch(() => {})
   }
 
+  // Clear in-memory reports on explicit sign-out
+  useEffect(() => {
+    const onSignedOut = () => {
+      setReports([])
+      setSelectedReport(null)
+    }
+    window.addEventListener("competeintel:signed-out", onSignedOut)
+    return () => window.removeEventListener("competeintel:signed-out", onSignedOut)
+  }, [])
+
   // Sync authenticated user's audits across browsers (push local -> merge cloud -> cache locally)
   useEffect(() => {
     if (!user?.id || !isStorageLoaded) return
     let cancelled = false
     const syncCloudAudits = async () => {
       try {
-        const res = await fetch("/api/audits")
+        const res = await fetch("/api/audits", { cache: "no-store" })
         if (!res.ok) return
         const data = await res.json()
         const cloudReports: AuditReport[] = Array.isArray(data.reports) ? data.reports : []
@@ -211,9 +222,10 @@ function HomeContent() {
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         )
 
-        if (!cancelled && merged.length > 0) {
+        if (!cancelled) {
           merged.forEach((r) => stashAdvisorReport(r))
           setReports(merged)
+          window.dispatchEvent(new CustomEvent("competeintel:audits-updated"))
         }
 
         // If local had audits not yet in cloud, push them up

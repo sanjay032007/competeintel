@@ -189,6 +189,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (typeof window !== "undefined") {
         try {
           localStorage.removeItem("competeintel:recent-memory-influence");
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith("competeintel:advisor-report:")) {
+              localStorage.removeItem(key);
+            }
+          }
+          for (let i = sessionStorage.length - 1; i >= 0; i--) {
+            const key = sessionStorage.key(i);
+            if (key && key.startsWith("competeintel:advisor-report:")) {
+              sessionStorage.removeItem(key);
+            }
+          }
+          window.dispatchEvent(new CustomEvent("competeintel:signed-out"));
+          window.dispatchEvent(new CustomEvent("competeintel:audits-updated"));
         } catch {}
       }
       setUser(null);

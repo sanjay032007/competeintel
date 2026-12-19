@@ -69,7 +69,8 @@ export default function Navbar() {
 
   // Load recent audits & active advisor context
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return
+    const loadRecent = () => {
       try {
         const list: AuditReport[] = []
         for (let i = 0; i < localStorage.length; i++) {
@@ -93,7 +94,11 @@ export default function Navbar() {
         }
       } catch {}
     }
-  }, [pathname])
+
+    loadRecent()
+    window.addEventListener("competeintel:audits-updated", loadRecent)
+    return () => window.removeEventListener("competeintel:audits-updated", loadRecent)
+  }, [pathname, user?.id])
 
   // Escape key closes open menus; Cmd+K triggers quick audit
   useEffect(() => {

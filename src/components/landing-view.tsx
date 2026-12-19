@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef } from "react"
+import dynamic from "next/dynamic"
 import { motion, useReducedMotion, useScroll, useTransform, useMotionValueEvent } from "framer-motion"
 import {
   MessageSquare,
@@ -13,12 +14,35 @@ import {
 import { Button } from "@/components/ui/button"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
 import { Footer } from "./footer"
-import { FullPageStoryBeam } from "./full-page-story-beam"
-import {
-  HeroPedestalWebGL,
-  DiscoveryIsometricWebGL,
-  ComparisonMatrix3DStage,
-} from "./scrollytelling-webgl-3d"
+
+const FullPageStoryBeam = dynamic(
+  () => import("./full-page-story-beam").then((m) => m.FullPageStoryBeam),
+  { ssr: false }
+)
+
+const HeroPedestalWebGL = dynamic(
+  () => import("./scrollytelling-webgl-3d").then((m) => m.HeroPedestalWebGL),
+  {
+    ssr: false,
+    loading: () => <div className="w-full h-[380px] sm:h-[430px] rounded-2xl bg-[#14110F]/40" />,
+  }
+)
+
+const DiscoveryIsometricWebGL = dynamic(
+  () => import("./scrollytelling-webgl-3d").then((m) => m.DiscoveryIsometricWebGL),
+  {
+    ssr: false,
+    loading: () => <div className="w-full h-[320px] sm:h-[360px] rounded-2xl bg-[#14110F]/30" />,
+  }
+)
+
+const ComparisonMatrix3DStage = dynamic(
+  () => import("./scrollytelling-webgl-3d").then((m) => m.ComparisonMatrix3DStage),
+  {
+    ssr: false,
+    loading: () => <div className="w-full h-[320px] rounded-2xl bg-[#14110F]/30" />,
+  }
+)
 
 interface LandingViewProps {
   onStartAudit: () => void
