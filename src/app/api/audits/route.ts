@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server"
 import { Redis } from "@upstash/redis"
 import { createClient } from "@/lib/supabase/server"
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth"
+import {
+  ensureCompetitorBank,
+  getCompetitorBankId,
+  getHindsightClient,
+} from "@/lib/hindsight/client"
 import type { AuditReport } from "@/lib/mockData"
 
 let redisClient: Redis | null | undefined
@@ -21,6 +26,7 @@ function getRedis(): Redis | null {
 const USER_AUDITS_PREFIX = "competeintel:user-audits:"
 const USER_AUDIT_IDS_PREFIX = "competeintel:user-audit-ids:"
 const SHARED_REPORT_PREFIX = "competeintel:shared-report:"
+const SHARED_HINDSIGHT_BANK = "ci_shared_audits_archive"
 const MAX_AUDITS_PER_USER = 50
 const REPORT_TTL_SECONDS = 60 * 60 * 24 * 90 // 90 days
 
@@ -50,7 +56,7 @@ async function resolveAuthenticatedUserId(req: NextRequest): Promise<string | nu
 function mergeAudits(a: AuditReport[], b: AuditReport[]): AuditReport[] {
   const byId = new Map<string, AuditReport>()
   for (const item of [...a, ...b]) {
-    if (item && typeof item.id === "string" && item.businessName) {
+    if (item && typeof item.id === "string" && item.businessName && Array.isArray(item.competitors)) {
       byId.set(item.id, item)
     }
   }
@@ -59,18 +65,103 @@ function mergeAudits(a: AuditReport[], b: AuditReport[]): AuditReport[] {
     .slice(0, MAX_AUDITS_PER_USER)
 }
 
+function safeParseAuditReport(raw: string | undefined | null): AuditReport | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as AuditReport
+    if (parsed && typeof parsed.id === "string" && parsed.businessName && Array.isArray(parsed.competitors)) {
+      return parsed
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+async function saveReportsToHindsight(bankId: string, reports: AuditReport[]): Promise<boolean> {
+  const client = getHindsightClient()
+  if (!client) return false
+  const ready = await ensureCompetitorBank(bankId, { timeoutMs: 6000 })
+  if (!ready) return false
+
+  const results = await Promise.allSettled(
+    reports.map((report) =>
+      client.retain(bankId, JSON.stringify(report), {
+        documentId: `audit-${report.id}`,
+        async: false,
+        tags: ["audit-report"],
+        metadata: {
+          reportId: report.id,
+          businessName: report.businessName,
+          createdAt: report.createdAt,
+        },
+        signal: AbortSignal.timeout(10000),
+      })
+    )
+  )
+  return results.some((r) => r.status === "fulfilled")
+}
+
+async function listReportsFromHindsight(bankId: string): Promise<AuditReport[]> {
+  const client = getHindsightClient()
+  if (!client) return []
+  try {
+    const listRes = await client.listDocuments(bankId, {
+      limit: MAX_AUDITS_PER_USER,
+      signal: AbortSignal.timeout(6000),
+    })
+    const docItems = Array.isArray(listRes?.items) ? listRes.items : []
+    if (docItems.length === 0) return []
+
+    const fetched = await Promise.allSettled(
+      docItems.slice(0, MAX_AUDITS_PER_USER).map((item) =>
+        client.getDocument(bankId, item.id, {
+          signal: AbortSignal.timeout(5000),
+        })
+      )
+    )
+    return fetched
+      .map((res) => (res.status === "fulfilled" ? safeParseAuditReport(res.value?.original_text) : null))
+      .filter((r): r is AuditReport => Boolean(r))
+  } catch {
+    return []
+  }
+}
+
+async function getSingleReportFromHindsight(bankId: string, reportId: string): Promise<AuditReport | null> {
+  const client = getHindsightClient()
+  if (!client) return null
+  try {
+    const doc = await client.getDocument(bankId, `audit-${reportId}`, {
+      signal: AbortSignal.timeout(5000),
+    })
+    return safeParseAuditReport(doc?.original_text)
+  } catch {
+    return null
+  }
+}
+
 export async function GET(req: NextRequest) {
   const redis = getRedis()
+  const hindsightAvailable = Boolean(getHindsightClient())
   const reportId = req.nextUrl.searchParams.get("reportId")?.trim()
 
-  if (!redis) {
+  if (!redis && !hindsightAvailable) {
     return NextResponse.json({ reports: [], report: null, persisted: false })
   }
 
   try {
     if (reportId) {
-      const shared = await redis.get<AuditReport>(`${SHARED_REPORT_PREFIX}${reportId}`)
-      return NextResponse.json({ report: shared || null, persisted: true })
+      let report: AuditReport | null = null
+      if (redis) {
+        try {
+          report = await redis.get<AuditReport>(`${SHARED_REPORT_PREFIX}${reportId}`)
+        } catch {}
+      }
+      if (!report && hindsightAvailable) {
+        report = await getSingleReportFromHindsight(SHARED_HINDSIGHT_BANK, reportId)
+      }
+      return NextResponse.json({ report: report || null, persisted: true })
     }
 
     const userId = await resolveAuthenticatedUserId(req)
@@ -78,21 +169,31 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ reports: [], persisted: true })
     }
 
-    const [idList, legacyList] = await Promise.all([
-      redis.get<string[]>(`${USER_AUDIT_IDS_PREFIX}${userId}`),
-      redis.get<AuditReport[]>(`${USER_AUDITS_PREFIX}${userId}`),
-    ])
+    let redisReports: AuditReport[] = []
+    if (redis) {
+      try {
+        const [idList, legacyList] = await Promise.all([
+          redis.get<string[]>(`${USER_AUDIT_IDS_PREFIX}${userId}`),
+          redis.get<AuditReport[]>(`${USER_AUDITS_PREFIX}${userId}`),
+        ])
+        const ids = Array.isArray(idList) ? idList.filter((id) => typeof id === "string" && id.trim()) : []
+        const perReportResults =
+          ids.length > 0
+            ? await Promise.all(ids.map((id) => redis.get<AuditReport>(`${SHARED_REPORT_PREFIX}${id}`)))
+            : []
+        const fromIds = perReportResults.filter((r): r is AuditReport => Boolean(r && r.id && r.businessName))
+        const fromLegacy = Array.isArray(legacyList) ? legacyList : []
+        redisReports = mergeAudits(fromIds, fromLegacy)
+      } catch {
+        // Redis unavailable — fall back to Hindsight Cloud
+      }
+    }
 
-    const ids = Array.isArray(idList) ? idList.filter((id) => typeof id === "string" && id.trim()) : []
-    const perReportResults =
-      ids.length > 0
-        ? await Promise.all(ids.map((id) => redis.get<AuditReport>(`${SHARED_REPORT_PREFIX}${id}`)))
-        : []
+    const hindsightReports = hindsightAvailable
+      ? await listReportsFromHindsight(getCompetitorBankId(userId, "audits-archive"))
+      : []
 
-    const fromIds = perReportResults.filter((r): r is AuditReport => Boolean(r && r.id && r.businessName))
-    const fromLegacy = Array.isArray(legacyList) ? legacyList : []
-    const merged = mergeAudits(fromIds, fromLegacy)
-
+    const merged = mergeAudits(hindsightReports, redisReports)
     return NextResponse.json({
       reports: merged,
       persisted: true,
@@ -105,7 +206,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const redis = getRedis()
-  if (!redis) {
+  const hindsightAvailable = Boolean(getHindsightClient())
+  if (!redis && !hindsightAvailable) {
     return NextResponse.json({ ok: false, persisted: false })
   }
 
@@ -122,42 +224,56 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, reports: [], persisted: true })
     }
 
-    // Store each report individually so single-key size limits never drop user history
-    await Promise.all(
-      validIncoming.map((r) =>
-        redis.set(`${SHARED_REPORT_PREFIX}${r.id}`, r, { ex: REPORT_TTL_SECONDS })
-      )
-    )
-
     const userId = await resolveAuthenticatedUserId(req)
-    if (!userId) {
-      return NextResponse.json({ ok: true, persisted: true, userScoped: false })
+    let persistedAnywhere = false
+
+    // 1. Primary persistent store: Hindsight Cloud (shared archive + user-isolated bank)
+    if (hindsightAvailable) {
+      const [sharedOk, userOk] = await Promise.all([
+        saveReportsToHindsight(SHARED_HINDSIGHT_BANK, validIncoming).catch(() => false),
+        userId
+          ? saveReportsToHindsight(getCompetitorBankId(userId, "audits-archive"), validIncoming).catch(() => false)
+          : Promise.resolve(false),
+      ])
+      if (sharedOk || userOk) persistedAnywhere = true
     }
 
-    const idsKey = `${USER_AUDIT_IDS_PREFIX}${userId}`
-    const existingIds = (await redis.get<string[]>(idsKey)) || []
-    const legacyList = (await redis.get<AuditReport[]>(`${USER_AUDITS_PREFIX}${userId}`)) || []
-
-    const seen = new Set<string>()
-    const combinedIds: string[] = []
-    for (const id of [
-      ...validIncoming.map((r) => r.id),
-      ...(Array.isArray(existingIds) ? existingIds : []),
-      ...(Array.isArray(legacyList) ? legacyList.map((r) => r?.id).filter(Boolean) : []),
-    ]) {
-      if (typeof id === "string" && id && !seen.has(id)) {
-        seen.add(id)
-        combinedIds.push(id)
+    // 2. Optional Redis cache (gracefully ignored if Redis endpoint is unreachable)
+    if (redis) {
+      try {
+        await Promise.all(
+          validIncoming.map((r) =>
+            redis.set(`${SHARED_REPORT_PREFIX}${r.id}`, r, { ex: REPORT_TTL_SECONDS })
+          )
+        )
+        if (userId) {
+          const idsKey = `${USER_AUDIT_IDS_PREFIX}${userId}`
+          const existingIds = (await redis.get<string[]>(idsKey)) || []
+          const legacyList = (await redis.get<AuditReport[]>(`${USER_AUDITS_PREFIX}${userId}`)) || []
+          const seen = new Set<string>()
+          const combinedIds: string[] = []
+          for (const id of [
+            ...validIncoming.map((r) => r.id),
+            ...(Array.isArray(existingIds) ? existingIds : []),
+            ...(Array.isArray(legacyList) ? legacyList.map((r) => r?.id).filter(Boolean) : []),
+          ]) {
+            if (typeof id === "string" && id && !seen.has(id)) {
+              seen.add(id)
+              combinedIds.push(id)
+            }
+          }
+          await redis.set(idsKey, combinedIds.slice(0, MAX_AUDITS_PER_USER))
+        }
+        persistedAnywhere = true
+      } catch {
+        // Redis unreachable — Hindsight Cloud already persisted the reports
       }
     }
 
-    await redis.set(idsKey, combinedIds.slice(0, MAX_AUDITS_PER_USER))
-
     return NextResponse.json({
-      ok: true,
-      persisted: true,
-      userScoped: true,
-      count: combinedIds.length,
+      ok: persistedAnywhere,
+      persisted: persistedAnywhere,
+      userScoped: Boolean(userId),
     })
   } catch (err) {
     console.warn("POST /api/audits error:", err)
