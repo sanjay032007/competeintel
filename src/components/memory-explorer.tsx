@@ -58,14 +58,14 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
 
   const [loading, setLoading] = useState(false)
   const [available, setAvailable] = useState(true)
-  const [items, setItems] = useState<MemoryRecord[]>([])
-  const [total, setTotal] = useState(0)
-  const [hasMore, setHasMore] = useState(false)
+  const [allItems, setAllItems] = useState<MemoryRecord[]>([])
   const [competitors, setCompetitors] = useState<string[]>([])
   const [insights, setInsights] = useState<string | undefined>(undefined)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [recentInfluence, setRecentInfluence] = useState<RecentInfluenceEntry[]>([])
   const [syncing, setSyncing] = useState(false)
+  const [competitorMenuOpen, setCompetitorMenuOpen] = useState(false)
+  const [dateMenuOpen, setDateMenuOpen] = useState(false)
   const [savedConversations, setSavedConversations] = useState<
     ReturnType<typeof listAdvisorConversationsForWorkspace>
   >([])
@@ -80,8 +80,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
     if (typeof window === "undefined") return
     if (!user?.id) {
       setRecentInfluence([])
-      setItems([])
-      setTotal(0)
+      setAllItems([])
       setCompetitors([])
       setInsights(undefined)
       try {
@@ -104,6 +103,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
     }
   }, [user?.id])
 
+  // Fetch all workspace memories once (fast!) + fetch reflect insights non-blocking in background
   const fetchMemories = useCallback(
     async (withInsights = false) => {
       if (!user || !selectedWorkspace) return
@@ -112,21 +112,10 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
       try {
         const params = new URLSearchParams({
           workspaceKey: selectedWorkspace,
-          type: typeFilter,
-          limit: String(limit),
-          offset: String(offset),
+          type: "all",
+          limit: "50",
+          offset: "0",
         })
-        if (competitorFilter !== "all") {
-          params.set("competitor", competitorFilter)
-        }
-        if (dateRange !== "all") {
-          const days = dateRange === "7d" ? 7 : 30
-          const fromIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
-          params.set("dateFrom", fromIso)
-        }
-        if (withInsights) {
-          params.set("insights", "1")
-        }
 
         const res = await fetch(`/api/hindsight/memories?${params.toString()}`)
         if (!res.ok) {
@@ -135,25 +124,61 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
         }
         const data = await res.json()
         setAvailable(Boolean(data.available))
-        setItems(data.items || [])
-        setTotal(data.total || 0)
-        setHasMore(Boolean(data.hasMore))
+        setAllItems(data.items || [])
         setCompetitors(data.competitors || [])
-        if (data.insights !== undefined) {
-          setInsights(data.insights)
-        }
       } catch (err: any) {
         setErrorMsg(err?.message || "Failed to load memory history")
       } finally {
         setLoading(false)
       }
+
+      if (withInsights) {
+        fetch(
+          `/api/hindsight/memories?workspaceKey=${encodeURIComponent(selectedWorkspace)}&type=all&limit=1&offset=0&insights=1`
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.insights !== undefined) setInsights(d.insights)
+          })
+          .catch(() => {})
+      }
     },
-    [user, selectedWorkspace, typeFilter, competitorFilter, dateRange, offset]
+    [user, selectedWorkspace]
   )
 
   useEffect(() => {
     fetchMemories(true)
   }, [fetchMemories])
+
+  // Instant 0ms client-side filtering when switching All / Observations / Changes / Feedback or dropdowns!
+  const filteredItems = React.useMemo(() => {
+    const now = Date.now()
+    const cutoff =
+      dateRange === "7d"
+        ? now - 7 * 24 * 60 * 60 * 1000
+        : dateRange === "30d"
+        ? now - 30 * 24 * 60 * 60 * 1000
+        : 0
+
+    return allItems.filter((item) => {
+      if (typeFilter !== "all" && item.kind !== typeFilter) return false
+      if (
+        competitorFilter !== "all" &&
+        item.competitorName.toLowerCase() !== competitorFilter.toLowerCase()
+      ) {
+        return false
+      }
+      if (cutoff > 0) {
+        const ts = new Date(item.observedAt).getTime()
+        if (Number.isFinite(ts) && ts < cutoff) return false
+      }
+      return true
+    })
+  }, [allItems, typeFilter, competitorFilter, dateRange])
+
+  const total = filteredItems.length
+  const items = filteredItems.slice(offset, offset + limit)
+  const hasMore = offset + items.length < total
 
   useEffect(() => {
     if (!user?.id || !selectedWorkspace) {
@@ -233,8 +258,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                   setSelectedWorkspace(e.target.value)
                   setCompetitorFilter("all")
                   setOffset(0)
-                  setItems([])
-                  setTotal(0)
+                  setAllItems([])
                   setCompetitors([])
                   setInsights(undefined)
                   setErrorMsg(null)
@@ -296,43 +320,109 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
               ))}
             </div>
 
-            <div className="relative inline-flex items-center">
-              <select
-                value={competitorFilter}
-                onChange={(e) => {
-                  setCompetitorFilter(e.target.value)
-                  setOffset(0)
-                }}
+            {/* Custom Competitor Dropdown (zero native browser arrow overlap) */}
+            <div className="relative">
+              <button
+                type="button"
                 aria-label="Filter by competitor"
-                style={{ WebkitAppearance: "none", MozAppearance: "none" }}
-                className="appearance-none h-8 leading-none pl-3 pr-7 rounded-lg border border-border/80 bg-background/70 hover:border-foreground/30 text-foreground text-[11px] font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39] transition-colors"
+                onClick={() => {
+                  setCompetitorMenuOpen((p) => !p)
+                  setDateMenuOpen(false)
+                }}
+                className="inline-flex items-center justify-between gap-2 h-8 px-3 rounded-lg border border-border/80 bg-background/70 hover:border-foreground/30 text-foreground text-[11px] font-medium cursor-pointer transition-colors"
               >
-                <option value="all" className="bg-card text-foreground">All competitors</option>
-                {competitors.map((comp) => (
-                  <option key={comp} value={comp} className="bg-card text-foreground">
-                    {comp}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                <span className="truncate max-w-[140px]">
+                  {competitorFilter === "all" ? "All competitors" : competitorFilter}
+                </span>
+                <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${competitorMenuOpen ? "rotate-180" : ""}`} />
+              </button>
+              {competitorMenuOpen && (
+                <div className="absolute left-0 top-full mt-1.5 z-30 min-w-[170px] max-h-56 overflow-y-auto rounded-xl border border-border bg-card shadow-xl p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompetitorFilter("all")
+                      setOffset(0)
+                      setCompetitorMenuOpen(false)
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer transition-colors ${
+                      competitorFilter === "all"
+                        ? "bg-[#D95D39]/15 text-foreground font-medium"
+                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                    }`}
+                  >
+                    All competitors
+                  </button>
+                  {competitors.map((comp) => (
+                    <button
+                      key={comp}
+                      type="button"
+                      onClick={() => {
+                        setCompetitorFilter(comp)
+                        setOffset(0)
+                        setCompetitorMenuOpen(false)
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer transition-colors truncate ${
+                        competitorFilter === comp
+                          ? "bg-[#D95D39]/15 text-foreground font-medium"
+                          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                      }`}
+                    >
+                      {comp}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="relative inline-flex items-center">
-              <select
-                value={dateRange}
-                onChange={(e) => {
-                  setDateRange(e.target.value as any)
-                  setOffset(0)
-                }}
+            {/* Custom Date Range Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
                 aria-label="Filter by date range"
-                style={{ WebkitAppearance: "none", MozAppearance: "none" }}
-                className="appearance-none h-8 leading-none pl-3 pr-7 rounded-lg border border-border/80 bg-background/70 hover:border-foreground/30 text-foreground text-[11px] font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39] transition-colors"
+                onClick={() => {
+                  setDateMenuOpen((p) => !p)
+                  setCompetitorMenuOpen(false)
+                }}
+                className="inline-flex items-center justify-between gap-2 h-8 px-3 rounded-lg border border-border/80 bg-background/70 hover:border-foreground/30 text-foreground text-[11px] font-medium cursor-pointer transition-colors"
               >
-                <option value="all" className="bg-card text-foreground">All dates</option>
-                <option value="7d" className="bg-card text-foreground">Last 7 days</option>
-                <option value="30d" className="bg-card text-foreground">Last 30 days</option>
-              </select>
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                <span>
+                  {dateRange === "all"
+                    ? "All dates"
+                    : dateRange === "7d"
+                    ? "Last 7 days"
+                    : "Last 30 days"}
+                </span>
+                <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${dateMenuOpen ? "rotate-180" : ""}`} />
+              </button>
+              {dateMenuOpen && (
+                <div className="absolute left-0 top-full mt-1.5 z-30 min-w-[140px] rounded-xl border border-border bg-card shadow-xl p-1">
+                  {(
+                    [
+                      { id: "all", label: "All dates" },
+                      { id: "7d", label: "Last 7 days" },
+                      { id: "30d", label: "Last 30 days" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setDateRange(opt.id)
+                        setOffset(0)
+                        setDateMenuOpen(false)
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer transition-colors ${
+                        dateRange === opt.id
+                          ? "bg-[#D95D39]/15 text-foreground font-medium"
+                          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

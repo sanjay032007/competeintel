@@ -7,6 +7,7 @@ import { ArrowLeft, Table, LayoutGrid, Download, Share2, Coins, ListChecks, Comp
 import { Button } from "@/components/ui/button"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
 import { stashAdvisorReport } from "@/lib/advisorSession"
+import { generateAuditPdfBlob } from "@/lib/pdfExport"
 import { AdvisorWorkspace } from "@/components/advisor-workspace"
 import { MOTION } from "@/lib/motion"
 import { useToast } from "@/components/ui/toast"
@@ -89,11 +90,22 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
   const handleExport = (type: "PDF" | "link" | "JSON") => {
     if (type === "PDF") {
       setIsExporting(true)
-      showToast("Opening browser print settings... Choose 'Save as PDF' to export.", "info")
-      setTimeout(() => {
+      try {
+        const pdfBlob = generateAuditPdfBlob(report)
+        const url = URL.createObjectURL(pdfBlob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `competeintel_audit_${report.businessName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.pdf`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        showToast("PDF report downloaded.", "success")
+      } catch {
+        showToast("Failed to generate PDF report.", "error")
+      } finally {
         setIsExporting(false)
-        window.print()
-      }, 400)
+      }
     } else if (type === "JSON") {
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(report, null, 2))
       const downloadAnchor = document.createElement("a")
@@ -105,14 +117,28 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
       showToast("Raw audit JSON data downloaded.", "success")
     } else {
       setIsExporting(true)
-      const shareUrl = `${window.location.origin}/?report=${report.id}`
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        setIsExporting(false)
-        showToast("Shareable link copied to clipboard.", "success")
-      }).catch(() => {
-        setIsExporting(false)
-        showToast("Could not copy link to clipboard.", "error")
-      })
+      const shareUrl = `${window.location.origin}/?report=${encodeURIComponent(report.id)}`
+      // Persist shared snapshot on server so link works in any browser
+      fetch("/api/audits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ report }),
+      }).catch(() => {})
+
+      const copyPromise = navigator.clipboard?.writeText
+        ? navigator.clipboard.writeText(shareUrl)
+        : Promise.reject(new Error("Clipboard unavailable"))
+
+      copyPromise
+        .then(() => {
+          showToast("Shareable link copied to clipboard.", "success")
+        })
+        .catch(() => {
+          showToast(`Share link ready: ${shareUrl}`, "info")
+        })
+        .finally(() => {
+          setIsExporting(false)
+        })
     }
   }
 

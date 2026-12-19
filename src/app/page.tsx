@@ -183,19 +183,84 @@ function HomeContent() {
     if (typeof window !== "undefined") {
       window.history.pushState(null, "", `/?report=${encodeURIComponent(newReport.id)}`)
     }
+    // Persist to cross-browser cloud store in background
+    fetch("/api/audits", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ report: newReport }),
+    }).catch(() => {})
   }
+
+  // Sync authenticated user's audits across browsers (push local -> merge cloud -> cache locally)
+  useEffect(() => {
+    if (!user?.id || !isStorageLoaded) return
+    let cancelled = false
+    const syncCloudAudits = async () => {
+      try {
+        const res = await fetch("/api/audits")
+        if (!res.ok) return
+        const data = await res.json()
+        const cloudReports: AuditReport[] = Array.isArray(data.reports) ? data.reports : []
+
+        // Merge local + cloud by id
+        const byId = new Map<string, AuditReport>()
+        for (const r of [...cloudReports, ...reports]) {
+          if (r?.id && r.businessName) byId.set(r.id, r)
+        }
+        const merged = Array.from(byId.values()).sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        )
+
+        if (!cancelled && merged.length > 0) {
+          merged.forEach((r) => stashAdvisorReport(r))
+          setReports(merged)
+        }
+
+        // If local had audits not yet in cloud, push them up
+        const cloudIds = new Set(cloudReports.map((r) => r.id))
+        const unsynced = reports.filter((r) => r?.id && !cloudIds.has(r.id))
+        if (unsynced.length > 0) {
+          fetch("/api/audits", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reports: unsynced }),
+          }).catch(() => {})
+        }
+      } catch {
+        // Ignore transient network failures
+      }
+    }
+    syncCloudAudits()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, isStorageLoaded])
 
   // Reactively sync selectedReport when ?report=... changes via Navbar, Dashboard, or Back navigation
   useEffect(() => {
     if (typeof window === "undefined") return
-    const syncReportFromUrl = () => {
+    const syncReportFromUrl = async () => {
       const reportId = new URLSearchParams(window.location.search).get("report")
       if (reportId) {
         const stashed = retrieveAdvisorReport(reportId)
         if (stashed) {
           setReports(prev => prev.some(r => r.id === stashed.id) ? prev : [stashed, ...prev])
           setSelectedReport(stashed)
+          return
         }
+        // Fallback for shared links / fresh browsers: fetch shared report from server
+        try {
+          const res = await fetch(`/api/audits?reportId=${encodeURIComponent(reportId)}`)
+          if (res.ok) {
+            const data = await res.json()
+            if (data.report) {
+              stashAdvisorReport(data.report)
+              setReports(prev => prev.some(r => r.id === data.report.id) ? prev : [data.report, ...prev])
+              setSelectedReport(data.report)
+            }
+          }
+        } catch {}
       } else {
         setSelectedReport(null)
       }
