@@ -188,16 +188,21 @@ function HomeContent() {
   // Reactively sync selectedReport when ?report=... changes via Navbar, Dashboard, or Back navigation
   useEffect(() => {
     if (typeof window === "undefined") return
-    const reportId = searchParams.get("report")
-    if (reportId) {
-      const stashed = retrieveAdvisorReport(reportId)
-      if (stashed) {
-        setReports(prev => prev.some(r => r.id === stashed.id) ? prev : [stashed, ...prev])
-        setSelectedReport(stashed)
+    const syncReportFromUrl = () => {
+      const reportId = new URLSearchParams(window.location.search).get("report")
+      if (reportId) {
+        const stashed = retrieveAdvisorReport(reportId)
+        if (stashed) {
+          setReports(prev => prev.some(r => r.id === stashed.id) ? prev : [stashed, ...prev])
+          setSelectedReport(stashed)
+        }
+      } else {
+        setSelectedReport(null)
       }
-    } else {
-      setSelectedReport(null)
     }
+    syncReportFromUrl()
+    window.addEventListener("popstate", syncReportFromUrl)
+    return () => window.removeEventListener("popstate", syncReportFromUrl)
   }, [searchParams])
 
   // Count total competitors across all reports
@@ -264,7 +269,11 @@ function HomeContent() {
             report={selectedReport}
             onBack={() => {
               setSelectedReport(null)
-              router.push("/?view=dashboard")
+              if (typeof window !== "undefined") {
+                window.history.pushState(null, "", "/?view=dashboard")
+              } else {
+                router.push("/?view=dashboard")
+              }
             }}
           />
         ) : isFirstTimeVisitor ? (
@@ -283,7 +292,11 @@ function HomeContent() {
             onSelectReport={(report: AuditReport) => {
               stashAdvisorReport(report)
               setSelectedReport(report)
-              router.push(`/?report=${report.id}`)
+              if (typeof window !== "undefined") {
+                window.history.pushState(null, "", `/?report=${encodeURIComponent(report.id)}`)
+              } else {
+                router.push(`/?report=${report.id}`)
+              }
             }}
             onOpenAuth={() => setIsAuthModalOpen(true)}
           />

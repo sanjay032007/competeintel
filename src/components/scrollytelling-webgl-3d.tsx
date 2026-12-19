@@ -1190,76 +1190,32 @@ export function DiscoveryIsometricWebGL() {
 }
 
 /**
- * Chapter 03 — Pinned Scrollytelling Bento & 3D Depth Matrix
- * Tall scroll track (220vh on desktop) with sticky stage where scrolling scrubs through:
- *   Beat 01 (0.00–0.36): 3 rival comparison monoliths rise sequentially
- *   Beat 02 (0.36–0.70): Change Detected (+12%) glides in & sparkline draws with scroll
- *   Beat 03 (0.70–1.00): AI Strategy Advisor locks into focus
+ * Chapter 03 — Comparison Matrix & Strategy Advisor Showcase
+ * Cards slide in cleanly one by one from the side as the section enters the viewport
+ * and remain permanently crisp and visible (never disappearing or fading out on scroll).
  */
 export function ComparisonMatrix3DStage() {
   const prefersReducedMotion = useReducedMotion()
-  const scrollTrackRef = useRef<HTMLDivElement>(null)
   const [selectedMetric, setSelectedMetric] = useState<"pricing" | "features">("pricing")
-  const [activeBeat, setActiveBeat] = useState<0 | 1 | 2>(0)
-
-  const { scrollYProgress } = useScroll({
-    target: scrollTrackRef,
-    offset: ["start start", "end end"],
-  })
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    const clamped = Math.min(Math.max(v, 0), 1)
-    const nextBeat: 0 | 1 | 2 = clamped < 0.34 ? 0 : clamped < 0.68 ? 1 : 2
-    setActiveBeat((prev) => (prev === nextBeat ? prev : nextBeat))
-  })
-
-  // Sequential side-entry choreography: Card 01 -> Card 02 -> Card 03 slide in one after another on scroll
-  const c0X = useTransform(scrollYProgress, [0.02, 0.24], [72, 0])
-  const c0O = useTransform(scrollYProgress, [0.02, 0.2], [0, 1])
-
-  const c1X = useTransform(scrollYProgress, [0.18, 0.42], [84, 0])
-  const c1O = useTransform(scrollYProgress, [0.18, 0.36], [0, 1])
-
-  const c2X = useTransform(scrollYProgress, [0.34, 0.58], [96, 0])
-  const c2O = useTransform(scrollYProgress, [0.34, 0.52], [0, 1])
-
-  const cardMotionStyles = [
-    { x: c0X, opacity: c0O },
-    { x: c1X, opacity: c1O },
-    { x: c2X, opacity: c2O },
-  ]
-
-  // Bottom insight pair slides in cleanly after the 3 comparison cards arrive
-  const alertX = useTransform(scrollYProgress, [0.48, 0.72], [-44, 0])
-  const alertO = useTransform(scrollYProgress, [0.48, 0.68], [0, 1])
-  const sparkPathLength = useTransform(scrollYProgress, [0.54, 0.86], [0, 1])
-
-  const advisorX = useTransform(scrollYProgress, [0.56, 0.8], [44, 0])
-  const advisorO = useTransform(scrollYProgress, [0.56, 0.76], [0, 1])
-
-  const beats = [
-    { num: "01", label: "Matrix", title: "Pricing and features, side by side." },
-    { num: "02", label: "Changes", title: "Historical shifts flagged over time." },
-    { num: "03", label: "Strategy", title: "Recommendations tied to sources." },
-  ] as const
 
   const rivals = [
     {
       index: "01",
-      name: "Your Brand",
-      status: "Baseline",
+      name: "Acme Analytics",
+      status: "Target",
       dotClass: "bg-[#C89B3C]",
       topBorder: "border-t-[#C89B3C]",
       barClass: "bg-[#C89B3C]",
       barWidth: "40%",
       price: "$79",
       period: "/ mo",
-      positioning: "Self-serve competitive velocity",
-      features: ["Live rival web crawlers", "Strategy advisor", "Source-verified citations"],
-      source: "yourbrand.com/pricing",
+      positioning: "Self-serve competitive intelligence",
+      features: ["Live competitor crawlers", "Source-grounded advisor", "Hindsight memory tracking"],
+      source: "acmeanalytics.io/pricing",
     },
     {
       index: "02",
-      name: "Rival A",
+      name: "TrackCompete",
       status: "+12% Shift",
       dotClass: "bg-[#D95D39]",
       topBorder: "border-t-[#D95D39]",
@@ -1267,13 +1223,13 @@ export function ComparisonMatrix3DStage() {
       barWidth: "75%",
       price: "$149",
       period: "/ mo",
-      positioning: "Enterprise sales-led suite",
-      features: ["Manual battlecards", "Weekly email digests", "Custom seat minimums"],
-      source: "rival-a.io/plans",
+      positioning: "Enterprise sales-led enablement",
+      features: ["Manual sales battlecards", "CRM workflow sync", "Annual contract required"],
+      source: "trackcompete.com/pricing",
     },
     {
       index: "03",
-      name: "Rival B",
+      name: "MarketPulse",
       status: "Verified",
       dotClass: "bg-foreground/50",
       topBorder: "border-t-foreground/35",
@@ -1281,189 +1237,195 @@ export function ComparisonMatrix3DStage() {
       barWidth: "100%",
       price: "$199",
       period: "/ mo",
-      positioning: "Developer workflow & API",
-      features: ["REST & webhook sync", "CRM connectors", "Annual contract only"],
-      source: "rival-b.co/docs",
+      positioning: "Automated DOM change alerts",
+      features: ["Visual page diffs", "Slack alert digests", "Team seat tiers"],
+      source: "marketpulse.app/plans",
     },
   ]
 
   return (
-    <div ref={scrollTrackRef} className="relative lg:h-[155vh]">
-      <div className="lg:sticky lg:top-20 flex flex-col justify-center gap-5 lg:min-h-[calc(100vh-7rem)]">
-        {/* Editorial Beat Header + Smooth Animated layoutId Underline Switch */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border/70 pb-3">
-          <div className="space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-              03 · Comparison Sheet · {beats[activeBeat].num}/03
-            </span>
-            <motion.h3
-              key={beats[activeBeat].num}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="font-serif-header text-2xl sm:text-3xl font-normal text-foreground"
-            >
-              {beats[activeBeat].title}
-            </motion.h3>
+    <div className="relative space-y-6">
+      {/* Single Clean Chapter 03 Editorial Header + Metric Switch */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border/70 pb-4">
+        <div className="space-y-1.5 max-w-2xl">
+          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#C89B3C]">
+            Chapter 03 · Output
           </div>
-
-          <div className="flex items-center gap-5 font-mono text-[11px]">
-            {(["pricing", "features"] as const).map((tab) => {
-              const isAct = selectedMetric === tab
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setSelectedMetric(tab)}
-                  className={`relative pb-1.5 capitalize cursor-pointer transition-colors ${
-                    isAct ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {tab}
-                  {isAct && (
-                    <motion.span
-                      layoutId="chapter03-metric-underline"
-                      transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                      className="absolute left-0 right-0 -bottom-[1px] h-[2px] bg-[#D95D39]"
-                    />
-                  )}
-                </button>
-              )
-            })}
-          </div>
+          <h2 className="font-serif-header text-3xl sm:text-4xl font-normal tracking-tight text-foreground leading-tight">
+            Comparison Matrix &amp; Strategy Advisor
+          </h2>
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+            Inspect side-by-side pricing, feature coverage, historical changes, and source-grounded strategy advice.
+          </p>
         </div>
 
-        {/* Clean 2-Row Editorial Grid with Sequential One-by-One Side Slide-In */}
-        <div className="space-y-4 overflow-hidden">
-          {/* Top Row: 3 Cards sliding in one after the other from the right as you scroll */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-            {rivals.map((r, rIdx) => (
-              <motion.article
-                key={r.name}
-                style={prefersReducedMotion ? undefined : cardMotionStyles[rIdx]}
-                className={`rounded-xl border border-border/80 dark:border-white/14 border-t-2 ${r.topBorder} bg-card dark:bg-[#151210] p-5 flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-foreground/30 shadow-[0_20px_48px_-20px_rgba(0,0,0,0.5)] will-change-transform`}
+        <div className="flex items-center gap-5 font-mono text-[11px] shrink-0">
+          {(["pricing", "features"] as const).map((tab) => {
+            const isAct = selectedMetric === tab
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setSelectedMetric(tab)}
+                className={`relative pb-1.5 capitalize cursor-pointer transition-colors ${
+                  isAct ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
               >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/60 dark:border-white/[0.08]">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-[10px] text-muted-foreground">{r.index}</span>
-                      <span className="font-serif-header text-xl text-foreground leading-none">{r.name}</span>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
-                      <span className={`h-1.5 w-1.5 rounded-full ${r.dotClass}`} />
-                      {r.status}
-                    </span>
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    {selectedMetric === "pricing" ? (
-                      <motion.div
-                        key="pricing"
-                        initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                        transition={{ duration: 0.18 }}
-                        className="space-y-3"
-                      >
-                        <div className="flex items-baseline gap-1 font-mono tabular-nums">
-                          <span className="text-3xl font-medium tracking-tight text-foreground">
-                            {r.price}
-                          </span>
-                          <span className="text-xs text-muted-foreground">{r.period}</span>
-                        </div>
-                        <div className="h-[3px] w-full bg-border/60 dark:bg-white/10 overflow-hidden">
-                          <motion.div
-                            initial={prefersReducedMotion ? false : { scaleX: 0 }}
-                            animate={{ scaleX: 1 }}
-                            transition={{ duration: 0.6, delay: rIdx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                            className={`h-full origin-left ${r.barClass}`}
-                            style={{ width: r.barWidth }}
-                          />
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          {r.positioning}
-                        </p>
-                      </motion.div>
-                    ) : (
-                      <motion.ul
-                        key="features"
-                        initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                        transition={{ duration: 0.18 }}
-                        className="space-y-2.5 text-xs text-foreground/90"
-                      >
-                        {r.features.map((feat) => (
-                          <li key={feat} className="flex items-start gap-2">
-                            <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 ${r.dotClass}`} />
-                            <span>{feat}</span>
-                          </li>
-                        ))}
-                      </motion.ul>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                <div className="pt-3 border-t border-border/60 dark:border-white/[0.08] font-mono text-[10px] text-muted-foreground truncate">
-                  {r.source}
-                </div>
-              </motion.article>
-            ))}
-          </div>
-
-          {/* Bottom Row: Harmonious Editorial Insight Pair */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-            {/* Price Shift Card */}
-            <motion.div
-              style={prefersReducedMotion ? undefined : { x: alertX, opacity: alertO }}
-              className="md:col-span-5 rounded-lg border border-border/80 dark:border-white/12 border-l-2 border-l-[#D95D39] bg-card dark:bg-[#171210] p-5 flex flex-col justify-between gap-3 will-change-transform"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-[#D95D39]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#D95D39]" />
-                    Price Shift Detected
-                  </div>
-                  <div className="font-serif-header text-2xl text-foreground">
-                    Rival A <span className="font-mono text-base text-[#D95D39] ml-1 tabular-nums">+12%</span>
-                  </div>
-                </div>
-                <svg width="78" height="28" viewBox="0 0 68 22" className="text-[#D95D39] shrink-0 mt-1">
-                  <motion.path
-                    style={prefersReducedMotion ? undefined : { pathLength: sparkPathLength }}
-                    d="M2 18 L18 15 L34 16 L48 8 L66 4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
+                {tab}
+                {isAct && (
+                  <motion.span
+                    layoutId="chapter03-metric-underline"
+                    transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                    className="absolute left-0 right-0 -bottom-[1px] h-[2px] bg-[#D95D39]"
                   />
-                </svg>
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/60 dark:border-white/[0.08] font-mono text-[10px] text-muted-foreground tabular-nums">
-                <span>$133 → $149 / mo</span>
-                <span>Enterprise tier diff</span>
-              </div>
-            </motion.div>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
 
-            {/* Strategy Brief Card */}
-            <motion.div
-              style={prefersReducedMotion ? undefined : { x: advisorX, opacity: advisorO }}
-              className="md:col-span-7 rounded-lg border border-border/80 dark:border-white/12 border-l-2 border-l-[#C89B3C] bg-card dark:bg-[#161411] p-5 flex flex-col justify-between gap-3 will-change-transform"
+      {/* Clean 2-Row Editorial Grid — Sequential Side Slide-In (once: true, stays 100% visible) */}
+      <div className="space-y-4 overflow-hidden">
+        {/* Top Row: 3 Cards sliding in one after the other from the right */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+          {rivals.map((r, rIdx) => (
+            <motion.article
+              key={r.name}
+              initial={prefersReducedMotion ? false : { opacity: 0, x: 48 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.45, delay: rIdx * 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className={`rounded-xl border border-border/80 dark:border-white/14 border-t-2 ${r.topBorder} bg-card dark:bg-[#151210] p-5 flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-foreground/30 shadow-[0_20px_48px_-20px_rgba(0,0,0,0.45)]`}
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.18em]">
-                  <span className="text-[#C89B3C]">Strategy Brief</span>
-                  <span className="text-muted-foreground">3 Verified Sources</span>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/60 dark:border-white/[0.08]">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-[10px] text-muted-foreground">{r.index}</span>
+                    <span className="font-serif-header text-xl text-foreground leading-none">{r.name}</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                    <span className={`h-1.5 w-1.5 rounded-full ${r.dotClass}`} />
+                    {r.status}
+                  </span>
                 </div>
-                <p className="font-serif-header text-lg sm:text-[19px] text-foreground leading-snug">
-                  &ldquo;Hold your transparent $79 tier and win mid-market teams priced out of Rival A&apos;s hike.&rdquo;
-                </p>
+
+                <AnimatePresence mode="wait">
+                  {selectedMetric === "pricing" ? (
+                    <motion.div
+                      key="pricing"
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18 }}
+                      className="space-y-3"
+                    >
+                      <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                        <span className="text-3xl font-medium tracking-tight text-foreground">
+                          {r.price}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{r.period}</span>
+                      </div>
+                      <div className="h-[3px] w-full bg-border/60 dark:bg-white/10 overflow-hidden">
+                        <motion.div
+                          initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                          whileInView={{ scaleX: 1 }}
+                          viewport={{ once: true, amount: 0.3 }}
+                          transition={{ duration: 0.65, delay: 0.2 + rIdx * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                          className={`h-full origin-left ${r.barClass}`}
+                          style={{ width: r.barWidth }}
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {r.positioning}
+                      </p>
+                    </motion.div>
+                  ) : (
+                    <motion.ul
+                      key="features"
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18 }}
+                      className="space-y-2.5 text-xs text-foreground/90"
+                    >
+                      {r.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2">
+                          <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 ${r.dotClass}`} />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </motion.ul>
+                  )}
+                </AnimatePresence>
               </div>
-              <div className="font-mono text-[10px] text-muted-foreground pt-3 border-t border-border/60 dark:border-white/[0.08]">
-                Grounded directly in verified public pricing pages
+
+              <div className="pt-3 border-t border-border/60 dark:border-white/[0.08] font-mono text-[10px] text-muted-foreground truncate">
+                {r.source}
               </div>
-            </motion.div>
-          </div>
+            </motion.article>
+          ))}
+        </div>
+
+        {/* Bottom Row: Historical Change Detection & Source-Grounded Strategy Brief */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, x: -32 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="md:col-span-5 rounded-xl border border-border/80 dark:border-white/12 border-l-2 border-l-[#D95D39] bg-card dark:bg-[#171210] p-5 flex flex-col justify-between gap-3"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-[#D95D39]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#D95D39]" />
+                  Historical Change Detected
+                </div>
+                <div className="font-serif-header text-2xl text-foreground">
+                  TrackCompete <span className="font-mono text-base text-[#D95D39] ml-1 tabular-nums">+12%</span>
+                </div>
+              </div>
+              <svg width="78" height="28" viewBox="0 0 68 22" className="text-[#D95D39] shrink-0 mt-1">
+                <motion.path
+                  initial={prefersReducedMotion ? false : { pathLength: 0 }}
+                  whileInView={{ pathLength: 1 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ duration: 0.85, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  d="M2 18 L18 15 L34 16 L48 8 L66 4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/60 dark:border-white/[0.08] font-mono text-[10px] text-muted-foreground tabular-nums">
+              <span>$133 → $149 / mo</span>
+              <span>Tracked via Hindsight memory</span>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, x: 32 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="md:col-span-7 rounded-xl border border-border/80 dark:border-white/12 border-l-2 border-l-[#C89B3C] bg-card dark:bg-[#161411] p-5 flex flex-col justify-between gap-3"
+          >
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.18em]">
+                <span className="text-[#C89B3C]">Strategy Advisor</span>
+                <span className="text-muted-foreground">3 Audited Sources</span>
+              </div>
+              <p className="font-serif-header text-lg sm:text-[19px] text-foreground leading-snug">
+                &ldquo;Highlight Acme&apos;s $79/mo transparent tier against TrackCompete&apos;s $149/mo enterprise hike.&rdquo;
+              </p>
+            </div>
+            <div className="font-mono text-[10px] text-muted-foreground pt-3 border-t border-border/60 dark:border-white/[0.08]">
+              Grounded in verified audit facts &amp; retained workspace history
+            </div>
+          </motion.div>
         </div>
       </div>
     </div>

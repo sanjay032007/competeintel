@@ -273,26 +273,9 @@ export default function LandingView({ onStartAudit }: LandingViewProps) {
         />
 
         {/* ============================================================
-            CHAPTER 03 — 3D COMPARISON MATRIX & AI STRATEGY
+            CHAPTER 03 — COMPARISON MATRIX & STRATEGY ADVISOR
             ============================================================ */}
         <section ref={dossierRef} id="preview" className="space-y-8 scroll-mt-24">
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.55, ease: SCROLL_EASE }}
-            className="space-y-2.5 max-w-2xl"
-          >
-            <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#C89B3C]">
-              Chapter 03 · Output
-            </div>
-            <h2 className="font-serif-header text-3xl sm:text-4xl font-normal tracking-tight text-foreground leading-tight">
-              Comparison Matrix
-              <br />
-              &amp; Strategy Advisor
-            </h2>
-          </motion.div>
-
           {activeTab === "stage" ? (
             <ComparisonMatrix3DStage />
           ) : (
