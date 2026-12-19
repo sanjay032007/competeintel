@@ -158,12 +158,6 @@ export function Footer({ onStartAudit }: FooterProps) {
             <span>{darkMode ? "Dark mode" : "Light mode"}</span>
           </button>
         </div>
-
-        {/* Bottom Copyright */}
-        <div className="pt-4 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>© {new Date().getFullYear()} CompeteIntel</span>
-          <span className="font-mono text-[10px]">Public web footprints</span>
-        </div>
       </div>
     </footer>
   )

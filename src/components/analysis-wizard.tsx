@@ -755,54 +755,63 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
       aria-labelledby="analysis-wizard-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-3 sm:p-4 animate-fade-in transition-all"
     >
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.98, y: 8 }}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.98, y: 8 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-xl p-1 sm:p-1.5 rounded-2xl sm:rounded-3xl border border-border/80 bg-muted/20 shadow-2xl"
+        exit={{ opacity: 0, scale: 0.97, y: 10 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-xl rounded-2xl border border-border/90 bg-card border-t-2 border-t-[#D95D39] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.65)] flex flex-col max-h-[88vh] overflow-hidden"
       >
-        <div className="rounded-[calc(1rem-2px)] sm:rounded-[calc(1.5rem-4px)] bg-card border border-border/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex flex-col max-h-[85vh] overflow-hidden">
+        <div className="flex flex-col max-h-[88vh] overflow-hidden">
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-border/70 bg-muted/10">
-            <div>
-              <h2 id="analysis-wizard-title" className="font-serif-header text-xl font-normal text-foreground tracking-tight">
+          <div className="flex items-start justify-between px-6 pt-5 pb-4">
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#C89B3C]">
+                Audit Setup
+              </div>
+              <h2 id="analysis-wizard-title" className="font-serif-header text-2xl font-normal text-foreground tracking-tight leading-none">
                 New audit
               </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Competitor discovery and positioning extraction</p>
+              <p className="text-xs text-muted-foreground pt-0.5">
+                Discover real competitors and compare public pricing &amp; positioning.
+              </p>
             </div>
             {!isScraping && !isGrounding && (
               <button
                 onClick={onClose}
-                className="group h-8 w-8 rounded-full border border-border/60 bg-background/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all duration-120 active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="group h-8 w-8 rounded-lg border border-border/70 bg-background/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 aria-label="Close wizard"
               >
-                <X className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" />
+                <X className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
               </button>
             )}
           </div>
 
-          {/* Wizard Steps indicator */}
-          <div className="flex border-b border-border/70 text-xs bg-muted/20 px-3 sm:px-5 py-2 sm:py-2.5 gap-1.5 sm:gap-2">
+          {/* Crisp Editorial Underline Step Tabs */}
+          <div className="flex border-b border-border/70 px-6 gap-6">
             {[
-              { num: 1, label: "1. Profile" },
-              { num: 2, label: "2. Competitors" },
-              { num: 3, label: "3. Extraction" }
+              { num: 1, code: "01", label: "Profile" },
+              { num: 2, code: "02", label: "Competitors" },
+              { num: 3, code: "03", label: "Extraction" }
             ].map((s) => {
               const isActive = step === s.num
               const isCompleted = step > s.num
               return (
                 <div
                   key={s.num}
-                  className={`flex-1 py-1.5 px-2 sm:px-3 text-center rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 transition-all duration-150 ${
+                  className={`relative pb-3 text-[11px] sm:text-xs font-mono whitespace-nowrap flex items-center gap-1.5 border-b-2 -mb-px transition-colors duration-150 ${
                     isActive
-                      ? "bg-[#D95D39] text-[#FAF6F0] font-semibold shadow-sm"
+                      ? "border-[#D95D39] text-foreground"
                       : isCompleted
-                      ? "bg-card text-foreground border border-border/70"
-                      : "text-muted-foreground"
+                      ? "border-[#C89B3C]/60 text-[#C89B3C]"
+                      : "border-transparent text-muted-foreground/70"
                   }`}
                 >
-                  {isCompleted && <Check className="h-3 w-3 text-[#C89B3C] shrink-0" />}
+                  {isCompleted ? (
+                    <Check className="h-3 w-3 text-[#C89B3C] shrink-0" />
+                  ) : (
+                    <span className="text-[10px] opacity-70">{s.code}</span>
+                  )}
                   <span>{s.label}</span>
                 </div>
               )
@@ -810,7 +819,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
           </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-5 relative">
+        <div className="flex-1 overflow-y-auto px-6 py-5 relative">
           <AnimatePresence mode="wait">
             {/* STEP 1: INPUT FORM */}
             {step === 1 && (
@@ -848,7 +857,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                 )}
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-medium text-muted-foreground block">
+                  <label className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground block">
                     Business name <span className="text-[#D95D39]">*</span>
                   </label>
                   <input
@@ -856,14 +865,14 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                     placeholder="e.g. Acme Analytics or Helix Medical"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-border bg-background/80 text-foreground text-[13px] placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-all duration-120"
+                    className="w-full h-11 px-3.5 rounded-lg border border-border bg-background/70 text-foreground text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/20 focus:border-[#D95D39] transition-all duration-150"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <div className="min-h-6 flex items-center justify-between">
-                      <label className="text-[11px] font-medium text-muted-foreground block">
+                      <label className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground block">
                         Website
                       </label>
                     </div>
@@ -872,23 +881,23 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                       placeholder="e.g. acmeanalytics.io"
                       value={website}
                       onChange={(e) => setWebsite(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-xl border border-border bg-background/80 text-foreground text-[13px] placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-all duration-120"
+                      className="w-full h-11 px-3.5 rounded-lg border border-border bg-background/70 text-foreground text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/20 focus:border-[#D95D39] transition-all duration-150"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="min-h-6 flex items-center justify-between">
-                      <label className="text-[11px] font-medium text-muted-foreground block">
-                        Location or service area
+                      <label className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground block">
+                        Location
                       </label>
                       <button 
                         type="button"
                         onClick={handleAutoLocate}
                         disabled={isLocating}
-                        className="group text-[11px] font-medium text-muted-foreground hover:text-foreground px-2 py-0.5 rounded-full border border-border/70 bg-muted/30 hover:border-[#C89B3C]/50 flex items-center gap-1 cursor-pointer disabled:opacity-50 active:scale-[0.98] transition-all duration-120"
+                        className="group font-mono text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground px-2 py-0.5 rounded border border-border/70 bg-muted/20 hover:border-[#C89B3C]/60 flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
                       >
-                        {isLocating ? <Loader2 className="h-3 w-3 animate-spin text-[#D95D39]" /> : <LocateFixed className="h-3 w-3 transition-transform duration-150 group-hover:scale-110" />}
-                        <span>Auto-locate</span>
+                        {isLocating ? <Loader2 className="h-3 w-3 animate-spin text-[#D95D39]" /> : <LocateFixed className="h-3 w-3" />}
+                        <span>Auto</span>
                       </button>
                     </div>
                     <input
@@ -896,7 +905,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                       placeholder="e.g. Austin, TX or Global"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-xl border border-border bg-background/80 text-foreground text-[13px] placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-all duration-120"
+                      className="w-full h-11 px-3.5 rounded-lg border border-border bg-background/70 text-foreground text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-[#D95D39]/20 focus:border-[#D95D39] transition-all duration-150"
                     />
                   </div>
                 </div>
@@ -1269,12 +1278,12 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 px-4 sm:px-5 py-3.5 sm:py-4 border-t border-border/70 bg-muted/10">
-          <div className="text-[11px] sm:text-xs text-muted-foreground text-center sm:text-left">
-            {step === 1 && "Inputs processed securely."}
-            {step === 2 && !isGrounding && `${discoveredCompetitors.filter(c => c.selected).length} competitors selected.`}
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 px-6 py-4 border-t border-border/70 bg-muted/10">
+          <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground text-center sm:text-left">
+            {step === 1 && "Inputs processed securely"}
+            {step === 2 && !isGrounding && `${discoveredCompetitors.filter(c => c.selected).length} competitors selected`}
             {step === 3 && isScraping && "Running extraction..."}
-            {step === 3 && !isScraping && "Ready to view."}
+            {step === 3 && !isScraping && "Ready to view"}
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -1285,7 +1294,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                     onClose()
                     onRequireAuth?.()
                   }}
-                  className="w-full sm:w-auto justify-center rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] px-5 h-9 shadow-sm cursor-pointer active:scale-[0.98] transition-all duration-120"
+                  className="w-full sm:w-auto justify-center rounded-lg bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] px-5 h-10 text-xs font-medium cursor-pointer active:scale-[0.98] transition-all duration-150"
                 >
                   Sign up
                 </Button>
@@ -1294,10 +1303,10 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                   disabled={!businessName.trim() || (showManualFallback && !manualDescription.trim()) || isGrounding}
                   isLoading={isGrounding}
                   onClick={runGroundingDiscovery}
-                  className="group w-full sm:w-auto justify-center rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] px-5 h-9 shadow-sm cursor-pointer active:scale-[0.98] transition-all duration-120"
+                  className="group w-full sm:w-auto justify-center rounded-lg bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] px-5 h-10 text-xs font-medium cursor-pointer active:scale-[0.98] transition-all duration-150"
                 >
                   <span className="whitespace-nowrap">Search competitors</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Button>
               )
             )}
@@ -1307,10 +1316,10 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                 disabled={discoveredCompetitors.filter(c => c.selected).length === 0 || isScraping}
                 isLoading={isScraping}
                 onClick={runScrapingAndExtraction}
-                className="group w-full sm:w-auto justify-center rounded-full bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] px-5 h-9 shadow-sm cursor-pointer active:scale-[0.98] transition-all duration-120"
+                className="group w-full sm:w-auto justify-center rounded-lg bg-[#D95D39] hover:bg-[#C24E2C] text-[#FAF6F0] px-5 h-10 text-xs font-medium cursor-pointer active:scale-[0.98] transition-all duration-150"
               >
                 <span>Extract data</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Button>
             )}
 

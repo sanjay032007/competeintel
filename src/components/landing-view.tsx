@@ -1,11 +1,8 @@
 "use client"
 
 import { useState, useRef } from "react"
-import dynamic from "next/dynamic"
-import { motion, useReducedMotion, useScroll, useSpring, useTransform, useMotionValueEvent } from "framer-motion"
+import { motion, useReducedMotion, useScroll, useTransform, useMotionValueEvent } from "framer-motion"
 import {
-  Table as TableIcon,
-  LayoutGrid,
   MessageSquare,
   ArrowRight,
   ExternalLink,
@@ -16,11 +13,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { AuditReport, isCompetitorThinData } from "@/lib/mockData"
 import { Footer } from "./footer"
-
-const FullpageStory3D = dynamic(
-  () => import("./fullpage-story-3d").then((mod) => mod.FullpageStory3D),
-  { ssr: false }
-)
+import { FullPageStoryBeam } from "./full-page-story-beam"
+import {
+  HeroPedestalWebGL,
+  DiscoveryIsometricWebGL,
+  ComparisonMatrix3DStage,
+} from "./scrollytelling-webgl-3d"
 
 interface LandingViewProps {
   onStartAudit: () => void
@@ -107,89 +105,34 @@ const STATIC_ADVISOR_QNAS = [
   }
 ]
 
-const ORBIT_CARDS = [
-  {
-    num: "01",
-    tag: "Autonomous Discovery",
-    title: "Uncover every real competitor in your orbit",
-    copy: "CompeteIntel sweeps live web footprints to detect direct, indirect, and emerging rivals—separating reachable domains from thin or gated sites.",
-  },
-  {
-    num: "02",
-    tag: "Structured Extraction",
-    title: "Pricing, features & positioning—verified at the source",
-    copy: "Every tier threshold, feature claim, and positioning statement is pulled directly from published competitor pages with clickable source URLs.",
-  },
-  {
-    num: "03",
-    tag: "Zero-Hallucination Guardrails",
-    title: "Honest status marking—never guessed",
-    copy: "When a competitor site is unreachable or lacks public pricing, CompeteIntel flags it explicitly as Limited Data or Unreachable.",
-  },
-  {
-    num: "04",
-    tag: "Strategy Advisor",
-    title: "Ask strategic questions grounded in audit proof",
-    copy: "Interrogate the verified comparison matrix in natural language to uncover pricing wedges and counter-positioning moves.",
-  },
-]
-
 const SCROLL_EASE = [0.22, 1, 0.36, 1] as const
 
 export default function LandingView({ onStartAudit }: LandingViewProps) {
-  const [activeTab, setActiveTab] = useState<"table" | "aspects" | "advisor">("table")
-  const [globalProgress, setGlobalProgress] = useState(0)
-  const [orbitProgress, setOrbitProgress] = useState(0)
+  const [activeTab, setActiveTab] = useState<"stage" | "table" | "aspects" | "advisor">("stage")
   const [heroInput, setHeroInput] = useState("")
   const [cycleIdx, setCycleIdx] = useState(0)
   const prefersReducedMotion = useReducedMotion()
 
-  const orbitStageRef = useRef<HTMLDivElement>(null)
+  const heroTrackRef = useRef<HTMLElement>(null)
+  const heroScrollRef = useRef(0)
   const dossierRef = useRef<HTMLElement>(null)
+  const workflowRef = useRef<HTMLElement>(null)
   const ctaRef = useRef<HTMLElement>(null)
 
-  // Continuous whole-page scroll progress (0% -> 100%) with snappy spring responsiveness
   const { scrollYProgress } = useScroll()
-  const smoothGlobalScroll = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 28,
-    restDelta: 0.001,
-  })
 
-  useMotionValueEvent(smoothGlobalScroll, "change", (latest) => {
-    setGlobalProgress(Math.min(Math.max(latest, 0), 1))
-  })
-
-  // Circular Orbit Stage scroll progress (0..1 across the 4 orbital cards)
-  const { scrollYProgress: orbitScroll } = useScroll({
-    target: orbitStageRef,
+  // Chapter 01 — Instant Direct Scroll Choreography (zero spring delay)
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroTrackRef,
     offset: ["start start", "end end"],
   })
-  const smoothOrbit = useSpring(orbitScroll, {
-    stiffness: 180,
-    damping: 28,
-    restDelta: 0.001,
-  })
-  useMotionValueEvent(smoothOrbit, "change", (latest) => {
-    setOrbitProgress(Math.min(Math.max(latest, 0), 1))
+  useMotionValueEvent(heroScroll, "change", (v) => {
+    heroScrollRef.current = Math.min(Math.max(v, 0), 1)
   })
 
-  // Scroll-scrubbed depth transforms for Interactive Dossier & Final CTA
-  const { scrollYProgress: dossierScroll } = useScroll({
-    target: dossierRef,
-    offset: ["start end", "center center"],
-  })
-  const smoothDossier = useSpring(dossierScroll, { stiffness: 95, damping: 26 })
-  const dossierScale = useTransform(smoothDossier, [0, 1], [0.95, 1])
-  const dossierY = useTransform(smoothDossier, [0, 1], [40, 0])
-
-  const { scrollYProgress: ctaScroll } = useScroll({
-    target: ctaRef,
-    offset: ["start end", "end end"],
-  })
-  const smoothCta = useSpring(ctaScroll, { stiffness: 95, damping: 26 })
-  const ctaScale = useTransform(smoothCta, [0, 1], [0.95, 1])
-  const ctaY = useTransform(smoothCta, [0, 1], [28, 0])
+  const heroPedestalScale = useTransform(heroScroll, [0, 1], [1, 1.06])
+  const heroPedestalY = useTransform(heroScroll, [0, 1], [0, -14])
+  const heroContentY = useTransform(heroScroll, [0, 1], [0, -28])
 
   const handleHeroSubmit = (companyName?: string) => {
     const target = (companyName || heroInput).trim()
@@ -200,201 +143,161 @@ export default function LandingView({ onStartAudit }: LandingViewProps) {
   }
 
   return (
-    <div className="relative pb-16">
-      {/* Continuous Full-Page 3D Camera Flight + Synced Orbital Astrolabe */}
-      <FullpageStory3D scrollProgress={globalProgress} orbitProgress={orbitProgress} />
+    <div className="relative pb-16 overflow-x-clip">
+      {/* Continuous Full-Page Scrollytelling Signal Thread (0% Hero -> 100% Footer) */}
+      <FullPageStoryBeam />
 
-      {/* Top Hairline Scroll Progress */}
-      <div
-        className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#D95D39] via-[#C89B3C] to-[#D95D39] z-50 pointer-events-none origin-left transition-transform duration-75 ease-out"
-        style={{ transform: `scaleX(${globalProgress})` }}
+      {/* Top Hairline Scroll Progress (GPU-only, instant tracking) */}
+      <motion.div
+        className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#D95D39] via-[#C89B3C] to-[#D95D39] z-50 pointer-events-none origin-left will-change-transform"
+        style={{ scaleX: prefersReducedMotion ? 1 : scrollYProgress }}
         aria-hidden="true"
       />
 
-      {/* All Page Content Scrolls Cleanly Over the 3D World */}
-      <div className="relative z-10 max-w-7xl xl:max-w-[1400px] mx-auto px-4 sm:px-6">
+      <div className="relative z-10 max-w-6xl xl:max-w-[1240px] mx-auto px-4 sm:px-6 space-y-12 sm:space-y-16">
         {/* ============================================================
-            BEAT 0 — CLEAN HERO (Upper headline & input, 3D terrain below)
+            CHAPTER 01 — SIDE-BY-SIDE HERO + 3D PEDESTAL (INSTANT SCROLL)
             ============================================================ */}
-        <section className="min-h-[74vh] pt-10 sm:pt-14 pb-10 flex flex-col items-center justify-start text-center">
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: SCROLL_EASE }}
-            className="max-w-3xl mx-auto space-y-5"
-          >
-            <h1 className="text-3xl sm:text-5xl lg:text-[3.4rem] font-semibold tracking-tight text-foreground leading-[1.08]">
-              See the Competitive Landscape{" "}
-              <span className="font-serif-header italic text-[#D95D39] font-normal">
-                Before You Move
-              </span>
-            </h1>
-            <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
-              Pricing, features, and positioning pulled directly from rival websites, with verifiable sources.
-            </p>
-
-            {/* Clean Matte Input Bar */}
-            <div className="max-w-lg mx-auto w-full pt-2 space-y-3">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  handleHeroSubmit()
-                }}
-                className="flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full bg-card/90 backdrop-blur-md border border-border focus-within:border-[#D95D39] transition-colors shadow-xl"
-              >
-                <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-                <input
-                  type="text"
-                  placeholder="Enter domain (e.g. stripe.com)..."
-                  value={heroInput}
-                  onChange={(e) => setHeroInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Tab" && !heroInput) {
-                      e.preventDefault()
-                      const samples = ["Acme Analytics", "Linear", "Supabase"]
-                      const nextIdx = (cycleIdx + 1) % samples.length
-                      setCycleIdx(nextIdx)
-                      setHeroInput(samples[nextIdx])
-                    }
-                  }}
-                  className="w-full bg-transparent text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                />
-                {heroInput && (
-                  <button
-                    type="button"
-                    onClick={() => setHeroInput("")}
-                    className="text-muted-foreground hover:text-foreground text-xs px-1 cursor-pointer"
-                    title="Clear"
-                  >
-                    ✕
-                  </button>
-                )}
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="group h-9 px-5 text-xs font-medium gap-1.5 rounded-full cursor-pointer shrink-0 bg-[#D95D39] hover:bg-[#c34f2d] text-[#FAF6F0] transition-colors"
-                >
-                  <span>Analyze</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
-                </Button>
-              </form>
-
-              <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono text-muted-foreground">
-                <span className="px-2 py-0.5 rounded-full bg-background/80 backdrop-blur-sm border border-border/60">Try:</span>
-                {["Acme Analytics", "Linear", "Supabase"].map((sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    onClick={() => handleHeroSubmit(sample)}
-                    className="px-2.5 py-0.5 rounded-full bg-card/90 backdrop-blur-sm border border-border/80 text-foreground hover:border-[#D95D39] hover:text-[#D95D39] transition-colors cursor-pointer"
-                  >
-                    {sample}
-                  </button>
-                ))}
+        <section ref={heroTrackRef} className="relative pt-8 sm:pt-14 pb-4">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-center">
+            {/* Left Column: Headline, Description & Domain Input */}
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: SCROLL_EASE }}
+              style={prefersReducedMotion ? undefined : { y: heroContentY }}
+              className="md:col-span-6 space-y-5 text-center md:text-left will-change-transform"
+            >
+              <div className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+                CompeteIntel · Competitive Intelligence
               </div>
-            </div>
-          </motion.div>
-        </section>
+              <h1 className="font-serif-header text-4xl sm:text-5xl lg:text-[3.55rem] font-normal tracking-tight text-foreground leading-[1.06]">
+                Know Where Every
+                <br />
+                Competitor Stands.
+              </h1>
+              <p className="text-sm sm:text-base text-muted-foreground max-w-lg mx-auto md:mx-0 leading-relaxed">
+                Enter your website to discover real competitors, extract public pricing and features with source URLs, and track changes over time.
+              </p>
 
-        {/* ============================================================
-            CIRCULAR ORBITAL CARD STORY STAGE (Scroll-Driven Circle Arc)
-            ============================================================ */}
-        <section
-          id="workflow"
-          ref={orbitStageRef}
-          className="relative w-full h-[260vh] scroll-mt-16"
-        >
-          <div className="sticky top-16 h-[calc(100vh-4rem)] w-full flex items-end justify-center pb-8 sm:pb-12 overflow-hidden">
-            {/* Orbiting Story Cards in the lower band so the 3D scene above is 100% unobstructed */}
-            <div className="relative w-full max-w-5xl h-[300px] sm:h-[320px] flex items-center justify-center">
-              {ORBIT_CARDS.map((card, idx) => {
-                const activeFloat = orbitProgress * (ORBIT_CARDS.length - 1)
-                const delta = idx - activeFloat
-
-                const angleRad = delta * 0.92
-                const radiusX = 430
-                const radiusY = 175
-
-                const x = Math.sin(angleRad) * radiusX
-                const y = (1 - Math.cos(angleRad)) * radiusY
-                const absDelta = Math.abs(delta)
-                const scale = Math.max(0.72, 1 - absDelta * 0.16)
-                const exitFade = orbitProgress > 0.93 ? Math.max(0, 1 - (orbitProgress - 0.93) / 0.07) : 1
-                const opacity = Math.max(0, 1 - absDelta * 0.65) * exitFade
-                const rotateDeg = delta * 6
-                const isFocused = absDelta < 0.45
-
-                return (
-                  <div
-                    key={card.num}
-                    style={{
-                      transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rotateDeg.toFixed(2)}deg)`,
-                      opacity: opacity.toFixed(3),
-                      zIndex: Math.round(20 - absDelta * 5),
+              {/* Pill Domain Input Bar */}
+              <div className="max-w-lg mx-auto md:mx-0 w-full pt-1">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    handleHeroSubmit()
+                  }}
+                  className="flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full bg-card/96 border border-border focus-within:border-[#D95D39] transition-colors shadow-xl"
+                >
+                  <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="Enter domain, e.g. puma.com"
+                    value={heroInput}
+                    onChange={(e) => setHeroInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Tab" && !heroInput) {
+                        e.preventDefault()
+                        const samples = ["Acme Analytics", "Linear", "Supabase"]
+                        const nextIdx = (cycleIdx + 1) % samples.length
+                        setCycleIdx(nextIdx)
+                        setHeroInput(samples[nextIdx])
+                      }
                     }}
-                    className={`absolute w-[calc(100%-2rem)] max-w-md p-7 sm:p-8 rounded-2xl border backdrop-blur-xl transition-colors duration-200 ${
-                      isFocused
-                        ? "bg-card/95 border-[#D95D39]/75 shadow-[0_24px_60px_-20px_rgba(217,93,57,0.35)]"
-                        : "bg-card/65 border-border/60 shadow-lg pointer-events-none"
-                    }`}
+                    className="w-full bg-transparent text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  />
+                  {heroInput && (
+                    <button
+                      type="button"
+                      onClick={() => setHeroInput("")}
+                      className="text-muted-foreground hover:text-foreground text-xs px-1 cursor-pointer"
+                      title="Clear"
+                    >
+                      ✕
+                    </button>
+                  )}
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="group h-9 px-4 sm:px-5 text-xs font-medium gap-1.5 rounded-full cursor-pointer shrink-0 bg-[#D95D39] hover:bg-[#c34f2d] text-[#FAF6F0] transition-colors whitespace-nowrap"
                   >
-                    <div className="flex items-baseline justify-between border-b border-border/70 pb-3 mb-4">
-                      <div className="flex items-baseline gap-3">
-                        <span className="font-serif-header italic text-3xl text-[#C89B3C]">
-                          {card.num}
-                        </span>
-                        <span className="text-[11px] font-mono uppercase tracking-widest text-[#D95D39]">
-                          {card.tag}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-mono text-muted-foreground whitespace-nowrap shrink-0">
-                        {card.num} / 04
-                      </span>
-                    </div>
-                    <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground leading-tight mb-3">
-                      {card.title}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      {card.copy}
-                    </p>
-                  </div>
-                )
-              })}
-            </div>
+                    <span>Start Audit</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  </Button>
+                </form>
+              </div>
+            </motion.div>
+
+            {/* Right Column: 3D "YOUR BRAND" Pedestal with direct scroll-driven rotation & parallax */}
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.65, ease: SCROLL_EASE }}
+              style={
+                prefersReducedMotion
+                  ? undefined
+                  : { scale: heroPedestalScale, y: heroPedestalY }
+              }
+              className="md:col-span-6 will-change-transform"
+            >
+              <HeroPedestalWebGL externalScrollRef={heroScrollRef} />
+            </motion.div>
           </div>
         </section>
 
-        {/* ============================================================
-            BEAT 3 — INTERACTIVE PRODUCT CHRONICLE (Live Dossier & Advisor)
-            ============================================================ */}
-        <motion.section
-          ref={dossierRef}
-          id="preview"
-          style={prefersReducedMotion ? undefined : { scale: dossierScale, y: dossierY }}
-          className="py-16 sm:py-24 scroll-mt-20"
-        >
-          <div className="rounded-3xl bg-[#F5EFE6] text-[#14110F] p-6 sm:p-10 border border-[#DDD4C6] shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)] space-y-6">
-            {/* Editorial Dossier Header */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#DDD4C6] pb-6">
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-mono uppercase tracking-widest text-[#D95D39]">
-                  03 — Live Interactive Dossier
-                </span>
-                <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-[#14110F]">
-                  Compare rivals{" "}
-                  <span className="font-serif-header italic font-normal text-[#D95D39]">
-                    side by side
-                  </span>
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-[#6E655D] max-w-md leading-relaxed">
-                Explore the extracted comparison matrix, aspect breakdowns, and source-grounded Strategy Advisor.
-              </p>
-            </div>
+        {/* Animated Hairline Chapter Divider */}
+        <motion.div
+          initial={prefersReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+          whileInView={{ scaleX: 1, opacity: 1 }}
+          viewport={{ once: true, amount: 0.5 }}
+          transition={{ duration: 0.7, ease: SCROLL_EASE }}
+          className="h-px w-full bg-gradient-to-r from-transparent via-border to-transparent origin-left"
+          aria-hidden="true"
+        />
 
-            {/* Clean Architectural Table Container */}
-            <div className="rounded-2xl border border-[#DDD4C6] bg-[#FCF9F4] overflow-hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:px-6 border-b border-[#DDD4C6] bg-[#F6F2EB]">
+        {/* ============================================================
+            CHAPTER 02 — PINNED SCROLLYTELLING THEATER (THREE.JS 3D)
+            ============================================================ */}
+        <section ref={workflowRef} id="workflow" className="scroll-mt-16">
+          <DiscoveryIsometricWebGL />
+        </section>
+
+        {/* Animated Hairline Chapter Divider */}
+        <motion.div
+          initial={prefersReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+          whileInView={{ scaleX: 1, opacity: 1 }}
+          viewport={{ once: true, amount: 0.5 }}
+          transition={{ duration: 0.7, ease: SCROLL_EASE }}
+          className="h-px w-full bg-gradient-to-r from-transparent via-border to-transparent origin-left"
+          aria-hidden="true"
+        />
+
+        {/* ============================================================
+            CHAPTER 03 — 3D COMPARISON MATRIX & AI STRATEGY
+            ============================================================ */}
+        <section ref={dossierRef} id="preview" className="space-y-8 scroll-mt-24">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.55, ease: SCROLL_EASE }}
+            className="space-y-2.5 max-w-2xl"
+          >
+            <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#C89B3C]">
+              Chapter 03 · Output
+            </div>
+            <h2 className="font-serif-header text-3xl sm:text-4xl font-normal tracking-tight text-foreground leading-tight">
+              Comparison Matrix
+              <br />
+              &amp; Strategy Advisor
+            </h2>
+          </motion.div>
+
+          {activeTab === "stage" ? (
+            <ComparisonMatrix3DStage />
+          ) : (
+            <div className="rounded-3xl bg-[#F5EFE6] text-[#14110F] p-5 sm:p-8 border border-[#DDD4C6] shadow-2xl space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DDD4C6] pb-4">
                 <div className="flex items-baseline gap-3">
                   <span className="text-sm font-semibold text-[#14110F] tracking-tight">
                     Acme Analytics
@@ -403,43 +306,12 @@ export default function LandingView({ onStartAudit }: LandingViewProps) {
                     acmeanalytics.io · 4 entities audited
                   </span>
                 </div>
-
-                {/* Sliding Tab Switcher (Equal 3-column grid so pill aligns 100% on mobile & desktop) */}
-                <div className="relative grid grid-cols-3 items-center rounded-full border border-[#DDD4C6] bg-[#FCF9F4] p-0.5 text-xs w-full sm:w-auto">
-                  <div
-                    className="absolute top-0.5 bottom-0.5 left-0.5 rounded-full bg-[#14110F] transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
-                    style={{
-                      width: "calc((100% - 4px) / 3)",
-                      transform: `translateX(${activeTab === "table" ? "0%" : activeTab === "aspects" ? "100%" : "200%"})`
-                    }}
-                  />
-                  {(
-                    [
-                      { id: "table", label: "Matrix", icon: TableIcon },
-                      { id: "aspects", label: "Aspects", icon: LayoutGrid },
-                      { id: "advisor", label: "Advisor", icon: MessageSquare }
-                    ] as const
-                  ).map((tab) => {
-                    const Icon = tab.icon
-                    const isActive = activeTab === tab.id
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors duration-[120ms] whitespace-nowrap ${
-                          isActive ? "text-[#FCF9F4] font-semibold" : "text-[#6E655D] hover:text-[#14110F]"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span>{tab.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
+                <span className="text-[11px] font-mono text-[#8A661B]">
+                  Sample verified dossier
+                </span>
               </div>
 
-              <div key={activeTab} className="animate-content-fade">
+              <div className="rounded-2xl border border-[#DDD4C6] bg-[#FCF9F4] overflow-hidden">
                 {activeTab === "table" && (
                   <div className="overflow-x-auto p-0">
                     <table className="w-full border-collapse text-left min-w-[720px]">
@@ -653,41 +525,81 @@ export default function LandingView({ onStartAudit }: LandingViewProps) {
                 )}
               </div>
             </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 sm:gap-x-8 gap-y-2 border-b border-border/70 pt-2">
+            {(
+              [
+                { id: "stage", label: "Overview" },
+                { id: "table", label: "Full Matrix" },
+                { id: "aspects", label: "By Dimension" },
+                { id: "advisor", label: "Advisor Log" },
+              ] as const
+            ).map((tab) => {
+              const isActive = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`pb-2.5 text-[10px] sm:text-xs font-mono uppercase tracking-[0.12em] sm:tracking-[0.14em] border-b-2 -mb-px whitespace-nowrap cursor-pointer transition-colors ${
+                    isActive
+                      ? "border-[#D95D39] text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
           </div>
-        </motion.section>
+        </section>
 
         {/* ============================================================
-            BEAT 4 — SUMMIT HORIZON CTA & FOOTER (End of 3D Flight)
+            FINAL CTA & FOOTER (Story Beam Convergence Point)
             ============================================================ */}
-        <motion.section
+        <section
           ref={ctaRef}
-          style={prefersReducedMotion ? undefined : { scale: ctaScale, y: ctaY }}
-          className="pt-20 sm:pt-28 pb-8 space-y-16 scroll-mt-24"
+          className="pt-8 pb-8 space-y-16 scroll-mt-24"
         >
-          <div className="rounded-3xl bg-[#D95D39] text-[#FAF6F0] p-8 sm:p-14 text-center space-y-6 max-w-4xl mx-auto shadow-[0_24px_60px_-20px_rgba(217,93,57,0.45)]">
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight">
-              Map your market{" "}
-              <span className="font-serif-header italic font-normal text-[#FAF6F0]">
-                for free
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 36, scale: 0.96 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.7, ease: SCROLL_EASE }}
+            className="relative rounded-3xl bg-[#D95D39] text-[#FAF6F0] p-8 sm:p-14 text-center space-y-6 max-w-4xl mx-auto shadow-[0_24px_60px_-20px_rgba(217,93,57,0.5)] overflow-hidden"
+          >
+            {/* Subtle Gold Convergence Halo tied to the end of the story beam */}
+            <div
+              className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-72 h-40 rounded-full bg-[#FAF6F0]/15 blur-3xl"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 text-[11px] font-mono uppercase tracking-[0.22em] text-[#FAF6F0]/80">
+              Run an Audit
+            </div>
+            <h2 className="relative z-10 font-serif-header text-3xl sm:text-4xl font-normal tracking-tight">
+              Compare your market{" "}
+              <span className="italic">
+                with real sources.
               </span>
             </h2>
-            <p className="text-xs sm:text-base text-[#FAF6F0]/85 max-w-md mx-auto leading-relaxed">
-              Pricing and positioning pulled directly from each competitor&apos;s website with verifiable citations.
+            <p className="relative z-10 text-xs sm:text-base text-[#FAF6F0]/85 max-w-md mx-auto leading-relaxed">
+              Discover competitors, inspect pricing and feature gaps, and ask follow-up questions grounded in your audit.
             </p>
-            <div className="pt-2 flex items-center justify-center">
+            <div className="relative z-10 pt-2 flex items-center justify-center">
               <Button
                 size="lg"
                 onClick={onStartAudit}
                 className="group h-12 px-8 text-sm font-medium gap-3 cursor-pointer shadow-md bg-[#14110F] hover:bg-[#221C18] text-[#FAF6F0] active:scale-[0.98] transition-all duration-150 rounded-full"
               >
-                <span>Start free audit</span>
+                <span>Start audit</span>
                 <ArrowRight className="h-4 w-4 text-[#C89B3C] transition-transform duration-150 group-hover:translate-x-0.5" />
               </Button>
             </div>
-          </div>
+          </motion.div>
 
           <Footer onStartAudit={onStartAudit} />
-        </motion.section>
+        </section>
       </div>
     </div>
   )

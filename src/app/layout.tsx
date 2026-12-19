@@ -1,25 +1,24 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Fraunces, JetBrains_Mono } from "next/font/google";
+import { Instrument_Sans, Newsreader, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
-  variable: "--font-plus-jakarta",
+  variable: "--font-instrument-sans",
   display: "swap",
   weight: ["400", "500", "600", "700"],
 });
 
-const fraunces = Fraunces({
+const newsreader = Newsreader({
   subsets: ["latin"],
-  variable: "--font-fraunces",
+  variable: "--font-newsreader",
   display: "swap",
-  axes: ["SOFT", "WONK", "opsz"],
   style: ["normal", "italic"],
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-ibm-plex-mono",
   display: "swap",
   weight: ["400", "500", "600"],
 });
@@ -40,7 +39,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark h-full antialiased ${plusJakarta.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
+      className={`dark h-full antialiased ${instrumentSans.variable} ${newsreader.variable} ${ibmPlexMono.variable}`}
     >
       <body className="min-h-full flex flex-col font-sans">
         <AuthProvider>
