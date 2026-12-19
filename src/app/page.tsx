@@ -174,13 +174,15 @@ function HomeContent() {
     }
   }, [])
 
-  // Handle a completed audit run
+  // Handle a completed audit run — open report immediately without a slow RSC server round-trip
   const handleWizardComplete = (newReport: AuditReport) => {
     stashAdvisorReport(newReport)
     setReports(prev => [newReport, ...prev])
     setSelectedReport(newReport)
     setIsWizardOpen(false)
-    router.push(`/?report=${newReport.id}`)
+    if (typeof window !== "undefined") {
+      window.history.pushState(null, "", `/?report=${encodeURIComponent(newReport.id)}`)
+    }
   }
 
   // Reactively sync selectedReport when ?report=... changes via Navbar, Dashboard, or Back navigation

@@ -264,12 +264,12 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
         </div>
       </div>
 
-      {/* Double-Bezel Frame matching CompeteIntel Dashboard */}
-      <div className="p-1 rounded-2xl border border-border/80 bg-muted/20">
-        <div className="p-4 sm:p-5 rounded-[calc(1rem-2px)] bg-card border border-border/50 space-y-4">
-          {/* Filter Controls */}
-          <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-border/70 text-xs">
-            <div className="inline-flex items-center max-w-full overflow-x-auto rounded-full border border-border bg-muted/40 p-0.5 text-[11px]">
+      {/* Architectural Memory Explorer Frame */}
+      <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 space-y-4 shadow-2xs">
+        {/* Filter Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-border/70 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center max-w-full overflow-x-auto rounded-lg border border-border/80 bg-muted/35 p-0.5 text-[11px]">
               {(
                 [
                   { id: "all", label: "All" },
@@ -285,7 +285,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                     setTypeFilter(tab.id)
                     setOffset(0)
                   }}
-                  className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     typeFilter === tab.id
                       ? "bg-[#D95D39] text-[#FAF6F0] font-medium"
                       : "text-muted-foreground hover:text-foreground"
@@ -304,7 +304,8 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                   setOffset(0)
                 }}
                 aria-label="Filter by competitor"
-                className="appearance-none h-8 pl-3.5 pr-8 rounded-full border border-border/80 bg-muted/30 hover:border-foreground/25 text-foreground text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-colors"
+                style={{ WebkitAppearance: "none", MozAppearance: "none" }}
+                className="appearance-none h-8 leading-none pl-3 pr-7 rounded-lg border border-border/80 bg-background/70 hover:border-foreground/30 text-foreground text-[11px] font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39] transition-colors"
               >
                 <option value="all" className="bg-card text-foreground">All competitors</option>
                 {competitors.map((comp) => (
@@ -313,7 +314,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2.5" />
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
             </div>
 
             <div className="relative inline-flex items-center">
@@ -324,29 +325,53 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                   setOffset(0)
                 }}
                 aria-label="Filter by date range"
-                className="appearance-none h-8 pl-3.5 pr-8 rounded-full border border-border/80 bg-muted/30 hover:border-foreground/25 text-foreground text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39]/60 transition-colors"
+                style={{ WebkitAppearance: "none", MozAppearance: "none" }}
+                className="appearance-none h-8 leading-none pl-3 pr-7 rounded-lg border border-border/80 bg-background/70 hover:border-foreground/30 text-foreground text-[11px] font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D95D39]/15 focus:border-[#D95D39] transition-colors"
               >
                 <option value="all" className="bg-card text-foreground">All dates</option>
                 <option value="7d" className="bg-card text-foreground">Last 7 days</option>
                 <option value="30d" className="bg-card text-foreground">Last 30 days</option>
               </select>
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2.5" />
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
             </div>
-
-            <span className="ml-auto text-[11px] font-mono text-muted-foreground">
-              {total} {total === 1 ? "record" : "records"}
-            </span>
           </div>
 
-          {/* Historical Strategy Insights (Reflect) */}
+          <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+            {total} {total === 1 ? "record" : "records"}
+          </span>
+        </div>
+
+          {/* Historical Strategy Insights (Reflect) — Parsed into clean bullet rows */}
           {insights && (
-            <div className="p-3.5 rounded-xl border border-[#D95D39]/25 bg-[#D95D39]/5 space-y-1">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[#D95D39]">
+            <div className="p-4 rounded-xl border border-border/80 border-l-2 border-l-[#D95D39] bg-[#D95D39]/[0.03] space-y-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#D95D39]">
                 Historical Strategy Insights
               </div>
-              <p className="text-xs text-foreground/90 whitespace-pre-line leading-relaxed">
-                {insights}
-              </p>
+              <div className="space-y-2">
+                {insights
+                  .split(/\n+|(?=\s*-\s+\*\*)/)
+                  .map((line) => line.replace(/^\s*[-*]\s*/, "").trim())
+                  .filter(Boolean)
+                  .map((line, lIdx) => {
+                    const boldMatch = line.match(/^\*\*([^*]+)\*\*:?\s*(.*)$/)
+                    if (boldMatch) {
+                      return (
+                        <div key={lIdx} className="text-xs leading-relaxed text-foreground/90 flex items-start gap-2">
+                          <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#D95D39] shrink-0" />
+                          <div>
+                            <span className="font-semibold text-foreground">{boldMatch[1].replace(/:$/, "")}:</span>{" "}
+                            <span>{boldMatch[2]}</span>
+                          </div>
+                        </div>
+                      )
+                    }
+                    return (
+                      <p key={lIdx} className="text-xs text-foreground/90 leading-relaxed">
+                        {line.replace(/\*\*/g, "")}
+                      </p>
+                    )
+                  })}
+              </div>
             </div>
           )}
 
@@ -513,15 +538,54 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                     </span>
                   </div>
 
-                  <p className="text-xs text-foreground/90 leading-relaxed">{item.summary}</p>
+                  {(() => {
+                    const parts = item.summary.split(" · ").map((p) => p.trim()).filter(Boolean)
+                    const hasStructuredParts =
+                      parts.length > 1 &&
+                      parts.some((p) => /^(Pricing|Features|Positioning|Team):/i.test(p))
+                    if (!hasStructuredParts) {
+                      return <p className="text-xs text-foreground/90 leading-relaxed">{item.summary}</p>
+                    }
+                    return (
+                      <div className="space-y-1.5 pt-0.5">
+                        {parts.map((part, pIdx) => {
+                          const colonIdx = part.indexOf(":")
+                          if (colonIdx === -1) {
+                            return <p key={pIdx} className="text-xs text-foreground/90">{part}</p>
+                          }
+                          const keyLabel = part.slice(0, colonIdx).trim()
+                          const valText = part.slice(colonIdx + 1).trim()
+                          return (
+                            <div key={pIdx} className="grid grid-cols-1 sm:grid-cols-[92px_1fr] gap-1 sm:gap-3 text-xs">
+                              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground pt-0.5">
+                                {keyLabel}
+                              </span>
+                              <span className="text-foreground/90 leading-relaxed">{valText}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })()}
 
                   {(() => {
                     const cleanUrls = sanitizeSourceUrlList(item.sourceUrls)
                     if (cleanUrls.length === 0) return null
+                    // Deduplicate identical hostnames/URLs so a single domain isn't repeated 3x
+                    const seenLabels = new Set<string>()
+                    const uniqueSources = cleanUrls.filter((url) => {
+                      let label = url
+                      try {
+                        label = new URL(url).hostname.replace(/^www\./, "")
+                      } catch {}
+                      if (seenLabels.has(label)) return false
+                      seenLabels.add(label)
+                      return true
+                    })
                     return (
                       <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50">
                         <span className="text-[10px] font-mono text-muted-foreground mr-0.5">Sources:</span>
-                        {cleanUrls.map((url, uidx) => {
+                        {uniqueSources.map((url, uidx) => {
                           let label = url
                           try {
                             label = new URL(url).hostname.replace(/^www\./, "")
@@ -533,7 +597,7 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
                               target="_blank"
                               rel="noopener noreferrer"
                               title={url}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-border/70 bg-muted/30 text-[10px] font-mono text-muted-foreground hover:text-foreground hover:border-[#D95D39]/50 transition-colors"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border/70 bg-muted/30 text-[10px] font-mono text-muted-foreground hover:text-foreground hover:border-[#D95D39]/50 transition-colors"
                             >
                               <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                               <span className="truncate max-w-[200px]">{label}</span>
@@ -574,7 +638,6 @@ export function MemoryExplorer({ reports, user }: MemoryExplorerProps) {
               </Button>
             </div>
           )}
-        </div>
       </div>
     </section>
   )

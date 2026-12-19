@@ -947,21 +947,37 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                 className="space-y-6"
               >
                 {isGrounding ? (
-                  <div className="py-6 space-y-5 text-center">
+                  <div className="py-5 space-y-5 text-center">
                     {/* 3D Holographic Radar Scanner */}
-                    <DynamicRadarScanner3D />
+                    <div className="relative mx-auto w-fit">
+                      <div className="pointer-events-none absolute -inset-3 rounded-full border border-[#D95D39]/25 animate-ping [animation-duration:2.4s]" />
+                      <DynamicRadarScanner3D />
+                    </div>
 
-                    <div className="space-y-2.5 max-w-sm mx-auto">
-                      <h3 className="font-serif-header text-lg font-normal text-foreground">Searching for competitors...</h3>
+                    <div className="space-y-3 max-w-sm mx-auto">
+                      <div className="space-y-1">
+                        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#D95D39]">
+                          Live Discovery
+                        </div>
+                        <h3 className="font-serif-header text-xl font-normal text-foreground">
+                          Searching for competitors...
+                        </h3>
+                      </div>
                       <div className="space-y-2 text-left bg-muted/20 p-3.5 rounded-xl border border-border/80 text-xs">
                         {groundingQueries.map((q, idx) => (
-                          <div key={idx} className="flex items-center gap-2.5">
+                          <motion.div
+                            key={idx}
+                            initial={{ opacity: 0, x: -6 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ duration: 0.2, delay: idx * 0.06 }}
+                            className="flex items-center gap-2.5"
+                          >
                             {q.status === "pending" && <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/30 shrink-0" />}
                             {q.status === "active" && <Loader2 className="h-3.5 w-3.5 text-[#D95D39] animate-spin shrink-0" />}
                             {q.status === "done" && <Check className="h-3.5 w-3.5 text-[#C89B3C] shrink-0" />}
                             {q.status === "error" && <X className="h-3.5 w-3.5 text-destructive shrink-0" />}
                             <span className={q.status === "active" ? "text-foreground font-medium" : "text-muted-foreground"}>{q.text}</span>
-                          </div>
+                          </motion.div>
                         ))}
                       </div>
                     </div>
@@ -1028,15 +1044,18 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-2 max-h-[270px] overflow-y-auto pr-1">
+                      <div className="space-y-2 max-h-[270px] overflow-y-auto pr-1.5">
                         {discoveredCompetitors.map((comp, idx) => (
-                          <div
-                            key={idx}
+                          <motion.div
+                            key={comp.domain || comp.name || idx}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.22, delay: Math.min(idx * 0.045, 0.25), ease: [0.22, 1, 0.36, 1] }}
                             onClick={() => toggleCompetitor(idx)}
-                            className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] flex items-start justify-between gap-3 ${
+                            className={`p-3.5 rounded-lg border border-l-2 text-left cursor-pointer transition-all duration-150 active:scale-[0.99] flex items-start justify-between gap-3 ${
                               comp.selected
-                                ? "bg-card border-[#D95D39]/40 hover:border-[#D95D39]/70 shadow-2xs"
-                                : "bg-muted/15 border-border/50 opacity-65 hover:opacity-85"
+                                ? "bg-card border-border/80 border-l-[#D95D39] hover:border-foreground/30 shadow-2xs"
+                                : "bg-muted/15 border-border/50 border-l-transparent opacity-65 hover:opacity-90"
                             }`}
                           >
                             <div className="space-y-1 min-w-0 flex-1">
@@ -1062,7 +1081,7 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                             }`}>
                               {comp.selected && <Check className="h-3 w-3 stroke-[3]" />}
                             </div>
-                          </div>
+                          </motion.div>
                         ))}
                       </div>
                     )}
@@ -1131,19 +1150,23 @@ export default function AnalysisWizard({ isOpen, onClose, onComplete, onRequireA
                 transition={{ duration: MOTION.duration.normal, ease: MOTION.ease }}
                 className="space-y-4"
               >
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-foreground font-medium flex items-center gap-2">
-                      {isScraping && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D95D39]" />}
+                      {isScraping ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D95D39]" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5 text-[#C89B3C]" />
+                      )}
                       <span>{isScraping ? "Extracting competitor positioning..." : "Extraction complete"}</span>
                     </span>
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-muted/50 border border-border/60 text-muted-foreground">
+                    <span className="font-mono text-[11px] tabular-nums px-2 py-0.5 rounded bg-muted/50 border border-border/60 text-foreground">
                       {scrapingProgress}%
                     </span>
                   </div>
-                  <div className="w-full bg-muted/50 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-muted/60 h-1.5 rounded-full overflow-hidden">
                     <div
-                      className="bg-[#D95D39] h-full rounded-full transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      className="bg-gradient-to-r from-[#D95D39] to-[#C89B3C] h-full rounded-full transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{ width: `${scrapingProgress}%` }}
                     />
                   </div>

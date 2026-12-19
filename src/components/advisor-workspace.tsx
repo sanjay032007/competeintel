@@ -420,14 +420,16 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
           {report.competitors.map((comp, idx) => (
             <div
               key={idx}
-              className={`p-3 rounded-xl border text-xs transition-colors ${
-                comp.isSelf ? "border-[#D95D39]/35 bg-[#D95D39]/5" : "border-border/70 bg-card"
+              className={`p-3 rounded-lg border border-l-2 text-xs transition-colors ${
+                comp.isSelf
+                  ? "border-border/80 border-l-[#D95D39] bg-[#D95D39]/[0.04]"
+                  : "border-border/70 border-l-transparent bg-card"
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <div className={`h-7 w-7 rounded-full border text-[11px] font-medium flex items-center justify-center shrink-0 ${
+                <div className={`h-7 w-7 rounded-md border text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 ${
                   comp.isSelf
-                    ? "border-[#D95D39]/35 bg-[#D95D39]/15 text-[#D95D39]"
+                    ? "border-[#D95D39]/40 bg-[#D95D39]/12 text-[#D95D39]"
                     : "border-border bg-muted/60 text-foreground"
                 }`}>
                   {comp.name[0]?.toUpperCase()}
@@ -436,12 +438,12 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium text-foreground truncate">{comp.name}</span>
                     {comp.isSelf && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#C89B3C]/10 text-[#C89B3C] border border-[#C89B3C]/30 shrink-0">
+                      <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#C89B3C]/12 text-[#C89B3C] border border-[#C89B3C]/30 shrink-0">
                         Target
                       </span>
                     )}
                     {comp.insufficientData && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border shrink-0">
+                      <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border shrink-0">
                         Unreachable
                       </span>
                     )}
@@ -561,17 +563,20 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
                     `Where is the clearest market gap for ${report.businessName}?`,
                     "Draft a short pitch differentiating our offer."
                   ].map((qText, qIdx) => (
-                    <button
-                      key={qIdx}
-                      type="button"
-                      onClick={() => {
-                        setInput(qText)
-                        setTimeout(() => inputRef.current?.focus(), 50)
-                      }}
-                      className="group p-3.5 rounded-xl border border-border/80 bg-card hover:bg-muted/30 hover:border-[#D95D39]/45 text-left text-xs text-foreground transition-all duration-150 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                      <span className="group-hover:text-[#D95D39] transition-colors">{qText}</span>
-                    </button>
+                      <button
+                        key={qIdx}
+                        type="button"
+                        onClick={() => {
+                          setInput(qText)
+                          setTimeout(() => inputRef.current?.focus(), 50)
+                        }}
+                        className="group p-3.5 rounded-xl border border-border/80 border-l-2 border-l-transparent bg-card hover:bg-muted/25 hover:border-border hover:border-l-[#D95D39] text-left text-xs text-foreground transition-all duration-150 cursor-pointer active:scale-[0.98] flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      >
+                        <span className="leading-relaxed group-hover:text-foreground transition-colors">{qText}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground group-hover:text-[#D95D39] group-hover:translate-x-0.5 transition-all shrink-0">
+                          →
+                        </span>
+                      </button>
                   ))}
                 </div>
               </div>

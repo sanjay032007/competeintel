@@ -453,33 +453,32 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
         </div>
       </div>
 
-      {/* Target profile context with Double-Bezel Architecture */}
-      <div className="p-1 rounded-2xl border border-border/80 bg-muted/20 shadow-xs">
-        <div className="p-4 sm:p-5 rounded-[calc(1rem-2px)] bg-card border border-border/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">Target profile</span>
-            <span>·</span>
-            <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border text-[10px] uppercase font-mono font-medium">
-              {report.scale} scale
-            </span>
-            <span>·</span>
-            <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border text-[10px] uppercase font-mono font-medium">
-              {isLocalSchema ? "Local schema" : "Website schema"}
-            </span>
-            {report.location && (
-              <>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                  <MapPin className="h-3 w-3 text-primary" />
-                  {report.location}
-                </span>
-              </>
-            )}
-          </div>
-          <p className="text-sm text-foreground leading-relaxed">
-            {report.description}
-          </p>
+      {/* Target profile context */}
+      <div className="rounded-xl border border-border/80 border-l-2 border-l-[#C89B3C] bg-card p-4 sm:p-5 space-y-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#C89B3C]">
+            Target profile
+          </span>
+          <span className="text-border">·</span>
+          <span className="px-2 py-0.5 rounded bg-muted/70 text-foreground/85 border border-border/70 text-[10px] uppercase font-mono">
+            {report.scale} scale
+          </span>
+          <span className="px-2 py-0.5 rounded bg-muted/70 text-foreground/85 border border-border/70 text-[10px] uppercase font-mono">
+            {isLocalSchema ? "Local schema" : "Website schema"}
+          </span>
+          {report.location && (
+            <>
+              <span className="text-border">·</span>
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-foreground/80">
+                <MapPin className="h-3 w-3 text-[#D95D39]" />
+                {report.location}
+              </span>
+            </>
+          )}
         </div>
+        <p className="text-sm text-foreground/95 leading-relaxed">
+          {report.description}
+        </p>
       </div>
 
       {/* VIEW MODES CONTAINER WITH 180MS CROSS-FADE AND FIXED MIN-HEIGHT */}
@@ -494,37 +493,45 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
           >
             {/* VIEW MODE 1: MATRIX TABLE */}
             {viewMode === "table" && (
-              <div className="overflow-x-auto rounded-lg border border-border bg-card">
-                <table className="w-full border-collapse text-left min-w-[800px]">
+              <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-sm">
+                <table className="w-full border-collapse text-left min-w-[720px]">
                   <thead>
-                    <tr className="bg-muted/40 border-b border-border">
-                      <th className="p-3.5 text-xs font-semibold text-muted-foreground w-[200px] border-r border-border">
+                    <tr className="bg-muted/35 border-b border-border/80">
+                      <th className="p-4 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground w-[190px] border-r border-border/70">
                         Aspect
                       </th>
                       {report.competitors.map((comp, idx) => (
                         <th
                           key={idx}
-                          className={`p-3.5 text-sm font-semibold border-r border-border last:border-0 ${comp.isSelf ? "bg-muted/20" : ""}`}
+                          className={`p-4 text-sm font-semibold border-r border-border/70 last:border-0 ${
+                            comp.isSelf ? "bg-[#D95D39]/[0.05] border-t-2 border-t-[#D95D39]" : ""
+                          }`}
                         >
-                          <div className="flex items-center gap-2.5">
-                            <div className="h-7 w-7 rounded-full border border-border bg-muted text-xs font-medium flex items-center justify-center shrink-0 text-foreground">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`h-8 w-8 rounded-lg border text-xs font-mono font-semibold flex items-center justify-center shrink-0 ${
+                                comp.isSelf
+                                  ? "border-[#D95D39]/40 bg-[#D95D39]/12 text-[#D95D39]"
+                                  : "border-border bg-muted/60 text-foreground"
+                              }`}
+                            >
                               {comp.name[0]?.toUpperCase() || "C"}
                             </div>
                             <div className="space-y-0.5 min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-foreground font-semibold">{comp.name}</span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-serif-header text-base font-normal text-foreground">{comp.name}</span>
                                 {comp.isSelf && (
-                                  <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-foreground border border-border">
+                                  <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#C89B3C]/12 text-[#C89B3C] border border-[#C89B3C]/30">
                                     Target
                                   </span>
                                 )}
                                 {comp.insufficientData && (
-                                  <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">
+                                  <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
                                     Unreachable
                                   </span>
                                 )}
                                 {!comp.isSelf && !comp.insufficientData && isCompetitorThinData(comp) && (
-                                  <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">
+                                  <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
                                     Limited data
                                   </span>
                                 )}
@@ -534,11 +541,11 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                                   href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+                                  className="font-mono text-[11px] font-normal text-primary hover:underline inline-flex items-center gap-1"
                                   title={`Visit ${comp.name} website (${comp.domain})`}
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <span className="truncate max-w-[140px]">{comp.domain}</span>
+                                  <span className="truncate max-w-[160px]">{comp.domain}</span>
                                   <ExternalLink className="h-3 w-3 opacity-70" />
                                 </a>
                               )}
@@ -561,9 +568,9 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                             delay: shouldAnimate ? aspectIdx * 0.03 : 0,
                             ease: MOTION.ease
                           }}
-                          className="border-b border-border/70 hover:bg-muted/20 transition-colors last:border-0"
+                          className="border-b border-border/60 hover:bg-muted/20 transition-colors last:border-0"
                         >
-                          <td className="p-3.5 text-xs font-medium text-muted-foreground border-r border-border bg-muted/20 align-top">
+                          <td className="p-4 text-xs font-medium text-muted-foreground border-r border-border/70 bg-muted/15 align-top">
                             <div className="flex items-center gap-2">
                               {getAspectIcon(aspect)}
                               <span>{aspect}</span>
@@ -591,7 +598,9 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                             return (
                               <td
                                 key={compIdx}
-                                className={`p-3.5 text-xs leading-relaxed border-r border-border last:border-0 align-top ${comp.isSelf ? "bg-muted/10 font-medium text-foreground" : "text-muted-foreground"}`}
+                                className={`p-4 text-xs leading-relaxed border-r border-border/70 last:border-0 align-top ${
+                                  comp.isSelf ? "bg-[#D95D39]/[0.025] text-foreground" : "text-foreground/90"
+                                }`}
                               >
                                 {isUnreachable ? (
                                   <span className="text-xs text-muted-foreground flex items-center gap-1.5">
@@ -599,16 +608,18 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                                     <span>Website unreachable</span>
                                   </span>
                                 ) : listVal && listVal.length > 0 ? (
-                                  <div className="space-y-1">
+                                  <div className="space-y-1.5">
                                     {listVal.map((item, iidx) => (
-                                      <div key={iidx} className="flex items-start gap-1.5 text-xs text-foreground">
-                                        <span className="text-muted-foreground select-none">•</span>
+                                      <div key={iidx} className="flex items-start gap-2 text-xs text-foreground/90">
+                                        <span className="mt-1.5 h-1 w-1 rounded-full bg-[#D95D39] shrink-0" />
                                         <span>{item}</span>
                                       </div>
                                     ))}
                                   </div>
                                 ) : (
-                                  <span className="text-foreground">{textVal}</span>
+                                  <span className={aspect === "Pricing" ? "font-mono text-[11px] font-medium text-foreground" : "text-foreground/90"}>
+                                    {textVal}
+                                  </span>
                                 )}
                               </td>
                             )
@@ -735,15 +746,26 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
 
       {/* VIEW MODE 3: ASPECT CARDS */}
       {viewMode === "cards" && (
-        <div className="space-y-6">
+        <div className="space-y-7">
           {aspectsToRender.map((aspect, aspectIdx) => (
-            <div key={aspectIdx} className="space-y-3">
-              <div className="flex items-center gap-2 pb-2 border-b border-border">
-                {getAspectIcon(aspect)}
-                <h2 className="text-sm font-semibold text-foreground">{aspect}</h2>
+            <div key={aspectIdx} className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border/80">
+                <div className="flex items-center gap-2">
+                  {getAspectIcon(aspect)}
+                  <h2 className="font-serif-header text-base font-normal text-foreground">{aspect}</h2>
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                  {report.competitors.length} entities
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div
+                className={`grid grid-cols-1 gap-4 items-stretch ${
+                  report.competitors.length === 2
+                    ? "md:grid-cols-2"
+                    : "md:grid-cols-2 lg:grid-cols-3"
+                }`}
+              >
                 {report.competitors.map((comp, compIdx) => {
                   let cellContent: React.ReactNode = null
                   
@@ -761,10 +783,10 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                     else if (aspect === "What They Offer") {
                       const offers = comp.whatTheyOffer || comp.keyFeatures || []
                       cellContent = (
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           {offers.map((item, fidx) => (
-                            <div key={fidx} className="flex items-start gap-1.5 text-xs text-foreground">
-                              <span className="text-muted-foreground select-none">•</span>
+                            <div key={fidx} className="flex items-start gap-2 text-xs text-foreground/90">
+                              <span className="mt-1.5 h-1 w-1 rounded-full bg-[#D95D39] shrink-0" />
                               <span>{item}</span>
                             </div>
                           ))}
@@ -772,17 +794,17 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                       )
                     }
                   } else {
-                    if (aspect === "Product Summary") cellContent = <p className="text-xs text-foreground leading-relaxed">{comp.productSummary}</p>
-                    else if (aspect === "Pricing") cellContent = <p className="text-xs font-semibold text-foreground">{comp.pricing}</p>
-                    else if (aspect === "Positioning") cellContent = <p className="text-xs text-foreground leading-relaxed">{comp.positioning}</p>
+                    if (aspect === "Product Summary") cellContent = <p className="text-xs text-foreground/90 leading-relaxed">{comp.productSummary}</p>
+                    else if (aspect === "Pricing") cellContent = <p className="font-mono text-xs font-medium text-foreground">{comp.pricing}</p>
+                    else if (aspect === "Positioning") cellContent = <p className="text-xs text-foreground/90 leading-relaxed">{comp.positioning}</p>
                     else if (aspect === "Team Signal") cellContent = <p className="text-xs text-muted-foreground">{comp.teamSignal || "Not publicly listed"}</p>
                     else if (aspect === "Key Features") {
                       const feats = comp.keyFeatures || []
                       cellContent = (
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           {feats.map((feat, fidx) => (
-                            <div key={fidx} className="flex items-start gap-1.5 text-xs text-foreground">
-                              <span className="text-muted-foreground select-none">•</span>
+                            <div key={fidx} className="flex items-start gap-2 text-xs text-foreground/90">
+                              <span className="mt-1.5 h-1 w-1 rounded-full bg-[#D95D39] shrink-0" />
                               <span>{feat}</span>
                             </div>
                           ))}
@@ -794,40 +816,44 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
                   return (
                     <div
                       key={compIdx}
-                      className="rounded-lg border border-border bg-card p-4 space-y-3"
+                      className={`rounded-xl border border-border/80 border-t-2 ${
+                        comp.isSelf ? "border-t-[#D95D39] bg-[#D95D39]/[0.02]" : "border-t-border bg-card"
+                      } p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-colors hover:border-foreground/25`}
                     >
-                      <div className="flex justify-between items-start gap-2 border-b border-border/50 pb-2">
-                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                          <span className="text-xs font-semibold text-foreground truncate">
-                            {comp.name}
-                          </span>
-                          {comp.isSelf && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-foreground border border-border">
-                              Target
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-center gap-2 border-b border-border/60 pb-2.5">
+                          <div className="flex items-center gap-2 flex-wrap min-w-0">
+                            <span className="font-serif-header text-base text-foreground truncate">
+                              {comp.name}
                             </span>
-                          )}
-                          {comp.insufficientData && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border">
-                              Unreachable
-                            </span>
+                            {comp.isSelf && (
+                              <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#C89B3C]/12 text-[#C89B3C] border border-[#C89B3C]/30">
+                                Target
+                              </span>
+                            )}
+                            {comp.insufficientData && (
+                              <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
+                                Unreachable
+                              </span>
+                            )}
+                          </div>
+                          {comp.domain && (
+                            <a
+                              href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-mono text-[11px] text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+                              title={`Visit ${comp.name} website (${comp.domain})`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span>{comp.domain}</span>
+                              <ExternalLink className="h-3 w-3 opacity-70" />
+                            </a>
                           )}
                         </div>
-                        {comp.domain && (
-                          <a
-                            href={comp.domain.startsWith('http') ? comp.domain : `https://${comp.domain}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-primary hover:underline inline-flex items-center gap-1 shrink-0"
-                            title={`Visit ${comp.name} website (${comp.domain})`}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <span>{comp.domain}</span>
-                            <ExternalLink className="h-3 w-3 opacity-70" />
-                          </a>
-                        )}
-                      </div>
-                      <div className="text-xs text-foreground">
-                        {cellContent}
+                        <div className="text-xs text-foreground">
+                          {cellContent}
+                        </div>
                       </div>
                     </div>
                   )

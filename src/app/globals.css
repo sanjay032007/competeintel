@@ -2,6 +2,26 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Sleek theme-matched scrollbars for modals, tables, and chat workspaces */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 159, 150, 0.28) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(168, 159, 150, 0.26);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 93, 57, 0.55);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
