@@ -1011,7 +1011,7 @@ export function DiscoveryIsometricWebGL() {
                   ? { perspective: "1000px" }
                   : { perspective: "1000px", x: rivalAX, opacity: rivalAOpacity }
               }
-              className="md:col-span-4 w-full max-w-[295px] md:justify-self-end md:-mr-5 md:translate-y-4 will-change-transform order-1"
+              className="md:col-span-4 w-full max-w-[295px] md:justify-self-end md:-mr-5 md:translate-y-4 will-change-transform order-1 md:order-1"
             >
               <article
                 className={`relative overflow-hidden rounded-2xl border p-4.5 backdrop-blur-md transition-all duration-200 shadow-[0_26px_60px_-14px_rgba(0,0,0,0.78),0_0_26px_-10px_rgba(217,93,57,0.3),inset_0_1px_0_rgba(255,255,255,0.18)] md:[transform:rotateY(18deg)_rotateX(5deg)] ${
@@ -1071,7 +1071,7 @@ export function DiscoveryIsometricWebGL() {
             </motion.div>
 
             {/* Center 3D Cube Stage (renders inline on mobile, full-bleed background canvas on md+) */}
-            <div className="md:col-span-4 w-full order-2 md:order-none">
+            <div className="md:col-span-4 w-full order-2 md:order-2">
               <div
                 ref={canvasWrapRef}
                 className="w-full h-[230px] sm:h-[260px] md:absolute md:inset-0 md:h-full pointer-events-none [mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_94%)]"
@@ -1079,7 +1079,7 @@ export function DiscoveryIsometricWebGL() {
             </div>
 
             {/* Right Stack: Isometric 3D Frosted-Glass Cards — Rival B & Rival C (docked cleanly to right cables) */}
-            <div className="md:col-span-4 w-full max-w-[295px] md:justify-self-start md:-ml-5 space-y-4 order-3">
+            <div className="md:col-span-4 w-full max-w-[295px] md:justify-self-start md:-ml-5 space-y-4 order-3 md:order-3">
               <motion.div
                 onMouseEnter={() => setHoveredRival("b")}
                 onMouseLeave={() => setHoveredRival(null)}
