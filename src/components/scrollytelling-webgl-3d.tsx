@@ -80,14 +80,15 @@ export function HeroPedestalWebGL({
     const width = container.clientWidth || 540
     const height = container.clientHeight || 400
 
+    const isMobile = width < 640
     const scene = new THREE.Scene()
     const baseCamPos = new THREE.Vector3(4.2, 4.1, 5.2)
-    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 100)
+    const camera = new THREE.PerspectiveCamera(isMobile ? 35 : 32, width / height, 0.1, 100)
     camera.position.copy(baseCamPos)
     camera.lookAt(0, 0.72, 0)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.15 : 1.35))
     renderer.setSize(width, height)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.18
@@ -106,7 +107,7 @@ export function HeroPedestalWebGL({
     const topSpot = new THREE.SpotLight(0xfff2dc, 22, 18, Math.PI / 5, 0.8, 1.3)
     topSpot.position.set(1.2, 6.8, 1.4)
     topSpot.castShadow = true
-    topSpot.shadow.mapSize.set(1024, 1024)
+    topSpot.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024)
     topSpot.shadow.bias = -0.0005
     scene.add(topSpot)
 
@@ -550,14 +551,15 @@ export function DiscoveryIsometricWebGL() {
     const width = container.clientWidth || 1040
     const height = container.clientHeight || 440
 
+    const isMobile = width < 768
     const scene = new THREE.Scene()
-    const baseCamPos = new THREE.Vector3(0, 4.65, 8.2)
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100)
+    const baseCamPos = new THREE.Vector3(0, 4.65, isMobile ? 7.4 : 8.2)
+    const camera = new THREE.PerspectiveCamera(isMobile ? 38 : 34, width / height, 0.1, 100)
     camera.position.copy(baseCamPos)
     camera.lookAt(0, 0.05, 0)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.15 : 1.35))
     renderer.setSize(width, height)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.18
@@ -575,7 +577,7 @@ export function DiscoveryIsometricWebGL() {
     const topSpot = new THREE.SpotLight(0xfff3de, 18, 18, Math.PI / 4, 0.85, 1.2)
     topSpot.position.set(0.8, 6.8, 1.5)
     topSpot.castShadow = true
-    topSpot.shadow.mapSize.set(1024, 1024)
+    topSpot.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024)
     scene.add(topSpot)
 
     const warmGlow = new THREE.PointLight(0xd95d39, 5.5, 14)
@@ -890,7 +892,8 @@ export function DiscoveryIsometricWebGL() {
       if (!isVisible) return
       const t = clock.getElapsedTime()
       const dp = prefersReducedMotion ? 1 : discoveryScrollRef.current
-      const drawProgress = Math.min(Math.max((dp - 0.14) / 0.52, 0), 1)
+      const rawDraw = Math.min(Math.max((dp - 0.14) / 0.52, 0), 1)
+      const drawProgress = isMobile ? Math.max(rawDraw, 0.65) : rawDraw
       drawnTubes.forEach((item) => {
         item.geo.setDrawRange(0, Math.floor(item.totalCount * drawProgress))
       })
@@ -998,12 +1001,7 @@ export function DiscoveryIsometricWebGL() {
 
         {/* Iconic Left / Center 3D Cube / Right-Stack Layout with Elevated Fast Cards */}
         <div ref={containerRef} className="relative w-full min-h-[380px] sm:min-h-[430px] overflow-hidden">
-          <div
-            ref={canvasWrapRef}
-            className="hidden md:block absolute inset-0 w-full h-full pointer-events-none [mask-image:radial-gradient(ellipse_at_center,black_54%,transparent_92%)]"
-          />
-
-          <div className="relative z-10 w-full min-h-[380px] sm:min-h-[430px] py-6 px-1 sm:px-2 flex flex-col md:grid md:grid-cols-12 items-center justify-between gap-5">
+          <div className="relative z-10 w-full min-h-[380px] sm:min-h-[430px] py-4 md:py-6 px-1 sm:px-2 flex flex-col md:grid md:grid-cols-12 items-center justify-between gap-4 md:gap-5">
             {/* Left Column: Isometric 3D Frosted-Glass Card — Rival A (docked cleanly to left cable) */}
             <motion.div
               onMouseEnter={() => setHoveredRival("a")}
@@ -1013,7 +1011,7 @@ export function DiscoveryIsometricWebGL() {
                   ? { perspective: "1000px" }
                   : { perspective: "1000px", x: rivalAX, opacity: rivalAOpacity }
               }
-              className="md:col-span-4 w-full max-w-[295px] md:justify-self-end md:-mr-5 md:translate-y-4 will-change-transform"
+              className="md:col-span-4 w-full max-w-[295px] md:justify-self-end md:-mr-5 md:translate-y-4 will-change-transform order-1"
             >
               <article
                 className={`relative overflow-hidden rounded-2xl border p-4.5 backdrop-blur-md transition-all duration-200 shadow-[0_26px_60px_-14px_rgba(0,0,0,0.78),0_0_26px_-10px_rgba(217,93,57,0.3),inset_0_1px_0_rgba(255,255,255,0.18)] md:[transform:rotateY(18deg)_rotateX(5deg)] ${
@@ -1072,23 +1070,16 @@ export function DiscoveryIsometricWebGL() {
               </article>
             </motion.div>
 
-            {/* Center Spacer (Mobile live glowing pulse node; md+ uses 3D cube etched CanvasTexture + floating emblem) */}
-            <div className="md:col-span-4 flex flex-col items-center justify-center py-2">
-              <div className="md:hidden relative flex flex-col items-center">
-                <div className="w-px h-6 bg-gradient-to-b from-[#D95D39]/0 to-[#D95D39]/80" />
-                <div className="relative px-6 py-3.5 rounded-xl border border-[#C89B3C]/55 bg-[#151210]/96 flex flex-col items-center gap-0.5 shadow-[0_0_28px_rgba(217,93,57,0.22)]">
-                  <span className="text-xs font-semibold tracking-[0.16em] text-[#FAF6F0]">YOUR BRAND</span>
-                  <span className="inline-flex items-center gap-1.5 text-[9px] font-mono tracking-[0.2em] text-[#C89B3C]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#D95D39] animate-pulse" />
-                    ANCHOR · LIVE
-                  </span>
-                </div>
-                <div className="w-px h-6 bg-gradient-to-b from-[#C89B3C]/80 to-[#C89B3C]/0" />
-              </div>
+            {/* Center 3D Cube Stage (renders inline on mobile, full-bleed background canvas on md+) */}
+            <div className="md:col-span-4 w-full order-2 md:order-none">
+              <div
+                ref={canvasWrapRef}
+                className="w-full h-[230px] sm:h-[260px] md:absolute md:inset-0 md:h-full pointer-events-none [mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_94%)]"
+              />
             </div>
 
             {/* Right Stack: Isometric 3D Frosted-Glass Cards — Rival B & Rival C (docked cleanly to right cables) */}
-            <div className="md:col-span-4 w-full max-w-[295px] md:justify-self-start md:-ml-5 space-y-4">
+            <div className="md:col-span-4 w-full max-w-[295px] md:justify-self-start md:-ml-5 space-y-4 order-3">
               <motion.div
                 onMouseEnter={() => setHoveredRival("b")}
                 onMouseLeave={() => setHoveredRival(null)}
@@ -1294,7 +1285,7 @@ export function ComparisonMatrix3DStage() {
               key={r.name}
               initial={prefersReducedMotion ? false : { opacity: 0, x: 48 }}
               whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
+              viewport={{ once: true, amount: 0.1 }}
               transition={{ duration: 0.45, delay: rIdx * 0.12, ease: [0.22, 1, 0.36, 1] }}
               className={`rounded-xl border border-border/80 dark:border-white/14 border-t-2 ${r.topBorder} bg-card dark:bg-[#151210] p-5 flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-foreground/30 shadow-[0_20px_48px_-20px_rgba(0,0,0,0.45)]`}
             >
