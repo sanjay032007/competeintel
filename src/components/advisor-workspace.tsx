@@ -91,73 +91,10 @@ EXTRACTED COMPETITOR AUDIT MATRIX:
 ${compDetails}`
 }
 
-function FormattedMessageContent({ content }: { content: string }) {
-  const lines = content.split("\n")
+import { FormattedMessageContent } from "./markdown-content"
 
-  return (
-    <div className="space-y-2 text-foreground text-sm leading-relaxed">
-      {lines.map((line, idx) => {
-        const trimmed = line.trim()
-        if (!trimmed) {
-          return <div key={idx} className="h-2" />
-        }
-
-        // Headers (### or ##)
-        if (trimmed.startsWith("### ")) {
-          return (
-            <h4 key={idx} className="font-semibold text-sm text-foreground pt-2 border-b border-border/60 pb-1">
-              {trimmed.replace(/^###\s+/, "")}
-            </h4>
-          )
-        }
-        if (trimmed.startsWith("## ")) {
-          return (
-            <h3 key={idx} className="font-serif-header font-normal text-base text-foreground pt-2 border-b border-border/70 pb-1.5">
-              {trimmed.replace(/^##\s+/, "")}
-            </h3>
-          )
-        }
-
-        // Bullet points (- or *)
-        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-          const rawText = trimmed.replace(/^[-*]\s+/, "")
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-[#D95D39] select-none">•</span>
-              <span>{parseInlineBold(rawText)}</span>
-            </div>
-          )
-        }
-
-        // Numbered list (e.g. 1. 2.)
-        const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/)
-        if (numMatch) {
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="font-medium text-muted-foreground text-xs min-w-[16px] shrink-0 mt-0.5">{numMatch[1]}.</span>
-              <span>{parseInlineBold(numMatch[2])}</span>
-            </div>
-          )
-        }
-
-        return <p key={idx}>{parseInlineBold(line)}</p>
-      })}
-    </div>
-  )
-}
-
-function parseInlineBold(text: string) {
-  const parts = text.split(/(\*\*.*?\*\*)/g)
-  return parts.map((part, i) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <strong key={i} className="font-semibold text-foreground">
-          {part.slice(2, -2)}
-        </strong>
-      )
-    }
-    return part
-  })
+function getSelectedCompetitorCount(report: AuditReport): number {
+  return report.competitors.filter((c) => !c.isSelf).length
 }
 
 export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
@@ -187,7 +124,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
       setMessages([
         {
           role: "advisor",
-          content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${report.competitors.length} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
+          content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${getSelectedCompetitorCount(report)} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
         }
       ])
       setError(null)
@@ -211,7 +148,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
           setMessages([
             {
               role: "advisor",
-              content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${report.competitors.length} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
+              content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${getSelectedCompetitorCount(report)} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
             }
           ])
           setError(null)
@@ -413,7 +350,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
           <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium pb-1">
             <span>Competitors in context</span>
             <span className="font-mono px-1.5 py-0.5 rounded-full bg-muted/40 border border-border/60 text-[10px]">
-              {report.competitors.length}
+              {getSelectedCompetitorCount(report)}
             </span>
           </div>
 
@@ -643,7 +580,7 @@ export function AdvisorWorkspace({ report }: { report: AuditReport | null }) {
             </button>
           </form>
           <p className="max-w-3xl mx-auto mt-2 text-[11px] text-muted-foreground text-center">
-            Grounded in the {report.competitors.length}-competitor audit report.
+            Grounded in the {getSelectedCompetitorCount(report)}-competitor audit report.
           </p>
         </div>
       </section>

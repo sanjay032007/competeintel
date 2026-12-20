@@ -10,10 +10,12 @@ interface FooterProps {
 }
 
 import { BrandLogo } from "./brand-logo"
+import { useAuth } from "@/lib/authContext"
 
 export function Footer({ onStartAudit }: FooterProps) {
   const pathname = usePathname()
   const router = useRouter()
+  const { user } = useAuth()
   const [darkMode, setDarkMode] = useState(false)
 
   useEffect(() => {
@@ -136,13 +138,22 @@ export function Footer({ onStartAudit }: FooterProps) {
             >
               Dashboard
             </Link>
-            <Link
-              href="/login"
-              prefetch={false}
-              className="px-3 py-1.5 rounded-full hover:text-foreground hover:bg-accent/70 transition-colors"
-            >
-              Sign in
-            </Link>
+            {user ? (
+              <Link
+                href="/?view=dashboard"
+                className="px-3 py-1.5 rounded-full text-foreground/90 hover:text-foreground hover:bg-accent/70 transition-colors"
+              >
+                {user.name || user.email}
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                prefetch={false}
+                className="px-3 py-1.5 rounded-full hover:text-foreground hover:bg-accent/70 transition-colors"
+              >
+                Sign in
+              </Link>
+            )}
           </nav>
 
           <button

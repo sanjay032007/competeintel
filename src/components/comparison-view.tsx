@@ -345,7 +345,8 @@ export default function ComparisonView({ report, onBack }: ComparisonViewProps) 
               {report.businessName}
             </h1>
             <p className="text-xs text-muted-foreground font-mono">
-              {report.competitors.length} competitors · {report.scale || "startup"} · {report.schemaType || "scraped"}
+              {report.competitors.filter((c) => !c.isSelf).length}{" "}
+              {report.competitors.filter((c) => !c.isSelf).length === 1 ? "competitor" : "competitors"} · {report.scale || "startup"} · {report.schemaType || "scraped"}
             </p>
           </div>
         </div>

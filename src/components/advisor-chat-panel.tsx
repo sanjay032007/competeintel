@@ -89,73 +89,10 @@ ${compDetails}`
  * Lightweight markdown-like formatter for bullet points, bold tags, and headers
  * without pulling in heavy external dependencies while preserving Papercraft aesthetics.
  */
-function FormattedMessageContent({ content }: { content: string }) {
-  const lines = content.split("\n")
+import { FormattedMessageContent } from "./markdown-content"
 
-  return (
-    <div className="space-y-2 text-foreground font-medium text-xs sm:text-sm leading-relaxed">
-      {lines.map((line, idx) => {
-        const trimmed = line.trim()
-        if (!trimmed) {
-          return <div key={idx} className="h-1.5" />
-        }
-
-        // Headers (### or ##)
-        if (trimmed.startsWith("### ")) {
-          return (
-            <h4 key={idx} className="font-semibold text-xs text-foreground pt-1.5 border-b border-border/40 pb-0.5">
-              {trimmed.replace(/^###\s+/, "")}
-            </h4>
-          )
-        }
-        if (trimmed.startsWith("## ")) {
-          return (
-            <h3 key={idx} className="font-serif-header font-normal text-sm text-foreground pt-2 border-b border-border/60 pb-1">
-              {trimmed.replace(/^##\s+/, "")}
-            </h3>
-          )
-        }
-
-        // Bullet points (- or *)
-        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-          const rawText = trimmed.replace(/^[-*]\s+/, "")
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-[#D95D39] select-none">•</span>
-              <span>{parseInlineBold(rawText)}</span>
-            </div>
-          )
-        }
-
-        // Numbered list (e.g. 1. 2.)
-        const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/)
-        if (numMatch) {
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="font-medium text-muted-foreground text-[11px] min-w-[14px] shrink-0">{numMatch[1]}.</span>
-              <span>{parseInlineBold(numMatch[2])}</span>
-            </div>
-          )
-        }
-
-        return <p key={idx}>{parseInlineBold(line)}</p>
-      })}
-    </div>
-  )
-}
-
-function parseInlineBold(text: string) {
-  const parts = text.split(/(\*\*.*?\*\*)/g)
-  return parts.map((part, i) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <strong key={i} className="font-semibold text-foreground">
-          {part.slice(2, -2)}
-        </strong>
-      )
-    }
-    return part
-  })
+function getSelectedCompetitorCount(report: AuditReport): number {
+  return report.competitors.filter((c) => !c.isSelf).length
 }
 
 export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
@@ -184,7 +121,7 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
       setMessages([
         {
           role: "advisor",
-          content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${report.competitors.length} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
+          content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${getSelectedCompetitorCount(report)} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
         }
       ])
       setError(null)
@@ -206,7 +143,7 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
           setMessages([
             {
               role: "advisor",
-              content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${report.competitors.length} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
+              content: `I'm your startup strategy advisor for **${report.businessName}**. I have reviewed your resolved profile and all ${getSelectedCompetitorCount(report)} extracted competitor datasets. What strategic or scaling questions can I answer for you?`
             }
           ])
           setError(null)
@@ -424,7 +361,7 @@ export function AdvisorChatPanel({ report }: AdvisorChatPanelProps) {
                   {report.businessName} ({report.scale || "startup"})
                 </span>
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded-full border border-border/70 bg-background/70 shrink-0 ml-2">
-                  {report.competitors.length} competitors
+                  {getSelectedCompetitorCount(report)} {getSelectedCompetitorCount(report) === 1 ? "competitor" : "competitors"}
                 </span>
               </div>
 
