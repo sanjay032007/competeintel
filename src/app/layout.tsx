@@ -30,6 +30,7 @@ export const metadata: Metadata = {
 
 import { AuthProvider } from "@/lib/authContext";
 import { ToastProvider } from "@/components/ui/toast";
+import { OfflineBanner } from "@/components/offline-banner";
 
 export default function RootLayout({
   children,
@@ -43,7 +44,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans">
         <AuthProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <OfflineBanner />
+            {children}
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>
