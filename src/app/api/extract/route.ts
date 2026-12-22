@@ -229,13 +229,20 @@ export async function POST(req: NextRequest) {
     // Default: Scraped schema
     const prompt = `
     Extract structured competitive information about the company strictly from the following scraped website text.
-    Target Domain / Business: ${domain || businessName}
+    Expected Company / Brand: ${businessName || domain}
+    Scraped Domain: ${domain || "unknown"}
+    ${targetBusinessName ? `Benchmark Target Industry Context (user's brand): ${targetBusinessName}` : ""}
+
+    FIRST — IDENTITY VERIFICATION:
+    Check whether the scraped website text genuinely belongs to "${businessName || domain}" and matches its expected business/product category.
+    For example, if the expected brand is a dairy/food company but the scraped text sells toilet cleaners, floor gel, or unrelated industrial supplies, set identityMatch=false and explain why in identityMismatchReason.
 
     Extract the following fields based ONLY on what is explicitly found on the page:
-    1. pricing: The pricing model and specific numbers found on the page (e.g., "$99/mo", "Custom quote"). If no pricing is mentioned anywhere on the page, state "Not publicly listed on website". DO NOT invent fake prices.
-    2. keyFeatures: An array of up to 4 core product features or offerings explicitly mentioned.
+    1. pricing: Strictly product prices, subscription plan names, and billing amounts WITH currency, unit/pack size, and billing cycle (e.g., "$9/mo billed yearly", "₹30 per 500ml pack"). Do NOT put shipping policies (e.g., "Free shipping over $75") or promotional banners in pricing. If no product/subscription pricing was captured from the page, return "Pricing not captured". DO NOT invent fake prices.
+    2. keyFeatures: An array of up to 4 core product features or offerings explicitly mentioned (avoid generic slogans like "100% Satisfaction Guarantee").
     3. positioning: The market positioning or value proposition (1-2 sentences) derived strictly from their page messaging.
-    4. teamSignal: Any indicators of store count, team size, headquarters, or operational scale mentioned on the page (or "Not publicly listed").
+    4. teamSignal: Strictly team size, employee count, leadership, or company scale facts explicitly mentioned (NOT locations or marketing copy). If absent, return "Not publicly listed".
+    5. shippingPolicy: Optional shipping threshold or delivery fee policy if explicitly mentioned (otherwise empty string "").
 
     CRITICAL: Do NOT invent fake numbers, fake currencies, or assumptions. All information must be grounded in the provided page text.
 
@@ -252,7 +259,10 @@ export async function POST(req: NextRequest) {
         responseSchema: {
           type: Type.OBJECT,
           properties: {
+            identityMatch: { type: Type.BOOLEAN },
+            identityMismatchReason: { type: Type.STRING },
             pricing: { type: Type.STRING },
+            shippingPolicy: { type: Type.STRING },
             keyFeatures: { 
               type: Type.ARRAY,
               items: { type: Type.STRING }
@@ -261,7 +271,7 @@ export async function POST(req: NextRequest) {
             teamSignal: { type: Type.STRING },
             productSummary: { type: Type.STRING }
           },
-          required: ["pricing", "keyFeatures", "positioning", "teamSignal"]
+          required: ["identityMatch", "pricing", "keyFeatures", "positioning", "teamSignal"]
         }
       }
     });
@@ -269,6 +279,34 @@ export async function POST(req: NextRequest) {
     if (!response.text) throw new Error("Empty response from Gemini");
     const extractedData = JSON.parse(response.text);
     console.log(`[EXTRACT PIPELINE RESULT] Domain: ${domain || businessName} | Result:`, JSON.stringify(extractedData));
+
+    // Reject mismatched domain/company data so wrong-industry observations never poison reports or memory
+    if (extractedData.identityMatch === false) {
+      const reason =
+        extractedData.identityMismatchReason ||
+        `Scraped domain (${domain || "unknown"}) does not match ${businessName || "the expected company"}.`;
+      console.warn(`[EXTRACT PIPELINE] Identity mismatch rejected for ${businessName || domain}: ${reason}`);
+      return NextResponse.json({
+        insufficientData: true,
+        identityMismatch: true,
+        reason,
+        pricing: "Pricing not captured (domain mismatch)",
+        keyFeatures: [],
+        positioning: "Verify the official company website before re-running this audit.",
+        teamSignal: "Not publicly listed",
+        productSummary: `Website mismatch detected: ${reason}`,
+      });
+    }
+
+    // Never leak shipping thresholds into pricing field
+    if (
+      typeof extractedData.pricing === "string" &&
+      /free\s+shipping/i.test(extractedData.pricing) &&
+      !/\/mo|\/yr|per\s+month|per\s+year|mrp|pack|\$\d+\s*(?:starter|pro|plus|business|plan)/i.test(extractedData.pricing)
+    ) {
+      extractedData.shippingPolicy = extractedData.shippingPolicy || extractedData.pricing;
+      extractedData.pricing = "Pricing not captured";
+    }
 
     await tryRetainCompetitorMemory({
       workspaceKey,

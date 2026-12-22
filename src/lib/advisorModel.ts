@@ -25,6 +25,11 @@ function filterRelevantSources(
     `${question || ""} ${answer}`
   );
 
+  const isUnrelatedAggregator = (url: string, title: string) =>
+    /(youtube\.com|reddit\.com|medium\.com|linkedin\.com|quora\.com|g2\.com|capterra\.com|ai\s+audit|seo\s+audit|youtube\s+audit)/i.test(
+      `${url} ${title}`
+    );
+
   const scored = unique.map((s) => {
     const uriLower = s.uri.toLowerCase();
     const titleLower = (s.title || "").toLowerCase();
@@ -32,10 +37,13 @@ function filterRelevantSources(
     if (answerLower.includes(uriLower)) score += 100;
     try {
       const host = new URL(s.uri).hostname.replace(/^www\./, "").toLowerCase();
-      if (host && answerLower.includes(host)) score += 40;
+      if (host && answerLower.includes(host)) score += 45;
     } catch {}
-    if (isPricingQuery && /(pricing|plans?|billing|cost|rates?)/i.test(`${uriLower} ${titleLower}`)) {
+    if (isPricingQuery && /(pricing|plans?|billing|cost|rates?|shop|browse)/i.test(`${uriLower} ${titleLower}`)) {
       score += 35;
+    }
+    if (isUnrelatedAggregator(uriLower, titleLower) && !answerLower.includes(uriLower)) {
+      score -= 60;
     }
     return { s, score };
   });
@@ -44,7 +52,7 @@ function filterRelevantSources(
   if (relevant.length > 0) {
     return relevant.slice(0, 6).map((item) => item.s);
   }
-  return unique.slice(0, 6);
+  return unique.filter((s) => !isUnrelatedAggregator(s.uri, s.title || "")).slice(0, 5);
 }
 
 export interface AuditedCompanyMeta {
@@ -277,6 +285,7 @@ CRITICAL RULES ON AUDITED, THIN, AND UNVERIFIED DATA:
    - AUDIT VS. EXTERNAL RESEARCH: Only facts explicitly present in EXTRACTED COMPETITOR AUDIT MATRIX / AUDIT PROVENANCE & MISSING FIELDS INVENTORY may be labeled as Verified Audit Data (citing their audit source URLs/domains). Any facts obtained from search_web (Tavily) or deep_search (Google Grounding) MUST be labeled External Web Research with their URLs, never as audit data. When citing sources for pricing claims, cite the exact audited pricing page or search result that actually contains that pricing — never attach unrelated articles.
    - EVIDENCE-BACKED RECOMMENDATIONS: Separate Verified Audit Facts, Historical Observations, External Web Research, and Strategic Inferences/Assumptions. Never claim recommendations or inferences are verified competitor facts.
    - MISSING AUDIT INFORMATION: When asked what information is missing, inspect AUDIT PROVENANCE & MISSING FIELDS INVENTORY and report ONLY the actual missing/unlisted fields and source coverage gaps. Distinguish missing/unlisted extraction data from verified absence of a product or feature. Never invent audit gaps.
+- COMPANY / DOMAIN MISMATCH RULE: If a competitor's extracted domain or products do not match the expected company/category (for example, unrelated cleaning products extracted for a dairy brand), LEAD IMMEDIATELY with the mismatch warning (NEVER open with "Yes") and state clearly that those extracted prices/features must be discarded.
    - MEMORY INFLUENCE ATTRIBUTION: Only cite a memory ID as influencing a recommendation if it actually appeared in HISTORICAL COMPETITOR MEMORIES, DETECTED COMPETITOR CHANGES, or USER FEEDBACK & PREFERENCES and directly informed that recommendation. Include its ID, timestamp, source URLs, and which recommendation it influenced.`;
 
   if (toolCallMode === "json") {

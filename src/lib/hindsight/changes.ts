@@ -41,7 +41,7 @@ const recentChangeHashes = new Map<string, string>();
 const MAX_RECENT_CHANGE_CACHE = 300;
 
 const UNRELIABLE_VALUE_RE =
-  /^(?:not\s+publicly\s+listed(?:\s+on\s+website)?|not\s+specified(?:\s+on\s+page)?|not\s+available(?:\s*\(site\s+unreachable\))?|website\s+unreachable(?:\s+or\s+returned\s+no\s+content)?|not\s+found|n\/?a|none)\.?$/i;
+  /^(?:not\s+publicly\s+listed(?:\s+on\s+website)?|pricing\s+not\s+captured(?:\s+from\s+website)?|not\s+specified(?:\s+on\s+page)?|not\s+available(?:\s*\(site\s+unreachable\))?|website\s+unreachable(?:\s+or\s+returned\s+no\s+content)?|not\s+found|n\/?a|none)\.?$/i;
 
 function isReliableField(val?: string | null): boolean {
   if (!val || typeof val !== "string") return false;
@@ -53,8 +53,39 @@ function isReliableField(val?: string | null): boolean {
 }
 
 function normalizeText(val: string): string {
-  return val.trim().replace(/\s+/g, " ").toLowerCase();
+  return val
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
+
+function normalizeFeatureKey(val: string): string {
+  return normalizeText(val)
+    .replace(/\b(the|a|an|and|or|for|with|of|to|in|on|our|their|includes?|including|support|supports|features?)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function featuresMatch(a: string, b: string): boolean {
+  const ka = normalizeFeatureKey(a);
+  const kb = normalizeFeatureKey(b);
+  if (!ka || !kb) return false;
+  if (ka === kb) return true;
+  // Require strong token overlap to prevent minor wording diffs from looking like add/remove
+  const tokensA = new Set(ka.split(" ").filter((t) => t.length >= 3));
+  const tokensB = new Set(kb.split(" ").filter((t) => t.length >= 3));
+  if (tokensA.size === 0 || tokensB.size === 0) return false;
+  let shared = 0;
+  for (const t of tokensA) {
+    if (tokensB.has(t)) shared += 1;
+  }
+  const ratio = shared / Math.min(tokensA.size, tokensB.size);
+  return ratio >= 0.8 && shared >= 2;
+}
+
+const MIN_DISTINCT_SNAPSHOT_MS = 1000; // Snapshots must be distinct (at least 1s apart)
 
 function extractPrices(text: string): number[] {
   const matches = text.matchAll(/(?:\$|USD\s*|€|£)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)/gi);
@@ -222,11 +253,11 @@ export function detectCompetitorChanges(
       const sameCompany = hName === targetName || (targetDomain && hDomain && targetDomain === hDomain);
       if (!sameCompany) return false;
 
-      // Only compare strictly earlier observations
+      // Only compare strictly earlier, distinct observations (avoid same-run self-comparison)
       const hTime = Date.parse(h.observedAt);
       const cTime = Date.parse(current.observedAt);
       if (Number.isFinite(hTime) && Number.isFinite(cTime)) {
-        return hTime < cTime;
+        return cTime - hTime >= MIN_DISTINCT_SNAPSHOT_MS;
       }
       return h.observedAt !== current.observedAt;
     })
@@ -281,14 +312,15 @@ export function detectCompetitorChanges(
     }
   }
 
-  // 2. Feature additions & removals (only when BOTH observations have non-empty reliable features)
+  // 2. Feature additions & removals (only when BOTH observations have reliable features)
   const priorFeatureSnap = matchingHistory.find((h) => h.keyFeatures.length > 0);
   if (current.keyFeatures.length > 0 && priorFeatureSnap && priorFeatureSnap.keyFeatures.length > 0) {
-    const prevMap = new Map(priorFeatureSnap.keyFeatures.map((f) => [normalizeText(f), f]));
-    const currMap = new Map(current.keyFeatures.map((f) => [normalizeText(f), f]));
-
-    const added = current.keyFeatures.filter((f) => !prevMap.has(normalizeText(f)));
-    const removed = priorFeatureSnap.keyFeatures.filter((f) => !currMap.has(normalizeText(f)));
+    const added = current.keyFeatures.filter(
+      (f) => !priorFeatureSnap.keyFeatures.some((pf) => featuresMatch(f, pf))
+    );
+    const removed = priorFeatureSnap.keyFeatures.filter(
+      (pf) => !current.keyFeatures.some((f) => featuresMatch(pf, f))
+    );
 
     const confidence =
       current.verificationStatus === "verified" && priorFeatureSnap.verificationStatus === "verified"
@@ -299,29 +331,35 @@ export function detectCompetitorChanges(
         ? "verified"
         : "partial";
 
-    if (added.length > 0) {
+    // Filter out any item that appears in BOTH added and removed after normalization
+    const addedKeys = new Set(added.map(normalizeFeatureKey));
+    const removedKeys = new Set(removed.map(normalizeFeatureKey));
+    const cleanAdded = added.filter((f) => !removedKeys.has(normalizeFeatureKey(f)));
+    const cleanRemoved = removed.filter((f) => !addedKeys.has(normalizeFeatureKey(f)));
+
+    if (cleanAdded.length > 0) {
       changes.push({
         competitorName: current.competitorName,
         category: "features",
         changeType: "feature_added",
         previousValue: priorFeatureSnap.keyFeatures.join("; "),
-        currentValue: added.join("; "),
+        currentValue: cleanAdded.join("; "),
         previousObservedAt: priorFeatureSnap.observedAt,
         currentObservedAt: current.observedAt,
         previousSourceUrls: priorFeatureSnap.sourceUrls,
         currentSourceUrls: current.sourceUrls,
         confidence,
         verificationStatus: status,
-        summary: `${current.competitorName} introduced new feature(s): ${added.join(", ")} (not observed in ${priorFeatureSnap.observedAt} snapshot).`,
+        summary: `${current.competitorName} introduced new feature(s): ${cleanAdded.join(", ")} (not observed in ${priorFeatureSnap.observedAt} snapshot).`,
       });
     }
 
-    if (removed.length > 0) {
+    if (cleanRemoved.length > 0) {
       changes.push({
         competitorName: current.competitorName,
         category: "features",
         changeType: "feature_removed",
-        previousValue: removed.join("; "),
+        previousValue: cleanRemoved.join("; "),
         currentValue: current.keyFeatures.join("; "),
         previousObservedAt: priorFeatureSnap.observedAt,
         currentObservedAt: current.observedAt,
@@ -329,7 +367,7 @@ export function detectCompetitorChanges(
         currentSourceUrls: current.sourceUrls,
         confidence,
         verificationStatus: status,
-        summary: `${current.competitorName} no longer listed feature(s) in current extraction: ${removed.join(", ")} (previously observed ${priorFeatureSnap.observedAt}).`,
+        summary: `${current.competitorName} no longer listed feature(s) in current extraction: ${cleanRemoved.join(", ")} (previously observed ${priorFeatureSnap.observedAt}).`,
       });
     }
   }
