@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
 import { generateContentWithModelFallback } from "@/lib/geminiFallback";
 import { createClient } from "@/lib/supabase/server";
-import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { checkRateLimit, getRateLimitIdentifier } from "@/lib/rateLimit";
 import { retainCompetitorObservation, type ExtractedSchemaType } from "@/lib/hindsight/retain";
 import { resolveAuthorizedWorkspaceKey } from "@/lib/hindsight/client";
 import { z } from "zod";
@@ -70,9 +70,17 @@ async function tryRetainCompetitorMemory(params: {
 
 export async function POST(req: NextRequest) {
   try {
-    // Rate Limiting (max 30 extractions per minute per IP)
-    const ip = getClientIp(req);
-    const limit = await checkRateLimit(`extract:${ip}`, 30, 60 * 1000);
+    // Per-user rate limit when signed in so concurrent users on the same Wi-Fi don't collide
+    let userId: string | null = null;
+    try {
+      const supabase = await createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      userId = user?.id || null;
+    } catch {}
+    const identifier = getRateLimitIdentifier(req, userId);
+    const limit = await checkRateLimit(`extract:${identifier}`, 60, 60 * 1000);
     if (!limit.success) {
       return NextResponse.json(
         { error: "Too many extraction requests. Please wait a moment." },
