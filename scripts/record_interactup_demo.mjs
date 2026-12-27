@@ -71,7 +71,7 @@ const run = async () => {
   if (await learnMore.isVisible()) {
     await learnMore.click();
     await page.waitForTimeout(1800);
-    const closeBtn = page.getByRole("button", { name: "Close" });
+    const closeBtn = page.getByRole("button", { name: "Close", exact: true });
     if (await closeBtn.isVisible()) await closeBtn.click();
     await page.waitForTimeout(700);
   }

@@ -1,21 +1,5 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { InteractUpExperience } from "@/components/interactup/interactup-experience";
-
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-  variable: "--font-iu-serif",
-  display: "swap",
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-iu-sans",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "InteractUp | Where Students Connect, Create & Lead",
@@ -25,7 +9,24 @@ export const metadata: Metadata = {
 
 export default function InteractUpPage() {
   return (
-    <div className={`${cormorant.variable} ${jakarta.variable}`}>
+    <div
+      style={
+        {
+          "--font-iu-serif": '"Cormorant Garamond", Georgia, serif',
+          "--font-iu-sans": '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+        } as React.CSSProperties
+      }
+    >
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossOrigin="anonymous"
+      />
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
       <InteractUpExperience />
     </div>
   );

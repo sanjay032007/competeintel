@@ -137,11 +137,11 @@ links_table.autofit = False
 
 col_widths = [Inches(2.35), Inches(4.55)]
 rows_data = [
-    ("Deliverable", "Public URL (Update Before Submission)"),
-    ("Live Website Link", "[PASTE DEPLOYED URL — e.g., https://your-app.vercel.app/interactup]"),
-    ("Source Code Repository Link", "[PASTE PUBLIC GITHUB / GITLAB URL]"),
-    ("Google Drive Folder Link", "[PASTE PUBLIC GOOGLE DRIVE FOLDER URL]"),
-    ("Walkthrough Video Link", "[PASTE PUBLIC YOUTUBE / LOOM / DRIVE VIDEO URL]"),
+    ("Deliverable", "Public URL"),
+    ("Live Website Link", "https://research-one-peach.vercel.app/interactup"),
+    ("Source Code Repository Link", "https://github.com/sanjay032007/competeintel"),
+    ("Walkthrough Demo Video Link", "https://research-one-peach.vercel.app/interactup/demo/interactup-nexus-demo.webm"),
+    ("Google Drive Folder Link", "[UPLOAD local demo + .docx to Google Drive & paste public link here]"),
 ]
 
 for r_idx, (col1, col2) in enumerate(rows_data):
